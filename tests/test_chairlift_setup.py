@@ -26,13 +26,15 @@ class ChairliftSetupTests(unittest.TestCase):
         self.workspace = tempfile.TemporaryDirectory(prefix="chairlift-setup-")
         self.addCleanup(self.workspace.cleanup)
         self.root = Path(self.workspace.name)
-        for name in ("home", "config", "runtime", "schemas", "empty-schemas"):
+        for name in ("home", "config", "data", "runtime", "schemas", "empty-schemas"):
             (self.root / name).mkdir(mode=0o700)
         self.env = {
             **os.environ,
             "HOME": str(self.root / "home"),
             "USER": "bluefin-test",
             "XDG_CONFIG_HOME": str(self.root / "config"),
+            "XDG_DATA_HOME": str(self.root / "data"),
+            "XDG_DATA_DIRS": str(self.root / "data"),
             "XDG_RUNTIME_DIR": str(self.root / "runtime"),
             "GSETTINGS_BACKEND": "keyfile",
             "GSETTINGS_SCHEMA_DIR": str(self.root / "schemas"),
