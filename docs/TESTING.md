@@ -49,10 +49,9 @@ whoever remembers to add it.
   [`tests/test_suite_registration.bats`](../tests/test_suite_registration.bats),
   which runs in
   [`.github/workflows/unit-tests.yml`](../.github/workflows/unit-tests.yml) on
-  pull requests that touch `tests/`, `system_files/`,
-  `scripts/`, the `Justfile`, or the workflow itself (that workflow's `paths`
-  filter). Adding or renaming a suite means editing the runner and the gate
-  together — the gate failing is the signal that you forgot one of them.
+  every pull request. Adding or renaming a suite means editing the runner and
+  the gate together — the gate failing is the signal that you forgot one of
+  them.
 - **Never reference a suite that does not exist.** A dangling runner line makes
   the whole `just test` recipe fail.
 - **Permanently-red tests are prohibited.** A test that always fails (e.g. one
