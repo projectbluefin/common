@@ -26,7 +26,7 @@ fi
 
 # bat for cat
 if [ "$(command -v bat)" ]; then
-    alias cat='bat --style=plain --pager=never'
+    alias cat='bat --style=plain -P'
 fi
 
 # open → xdg-open (familiar macOS-style file/URL opener)
