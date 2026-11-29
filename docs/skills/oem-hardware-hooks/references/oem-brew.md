@@ -7,9 +7,10 @@ Part of [oem-hardware-hooks](../SKILL.md) — OEM brew hook data-driven pattern;
 ## OEM brew hook — data-driven pattern
 
 `20-oem-brew.sh` is a single generic hook. It detects the vendor, looks up
-`/usr/share/ublue-os/oem/<Vendor>/`, installs packages, and sets the logo.
-The logo in the top-left menu reflects that HWE brew packages are installed
-and active — a plain `u` means stock, a vendor logo means the OEM stack is running.
+`/usr/share/ublue-os/oem/<Vendor>/`, applies per-user OEM settings (logo,
+WirePlumber drop-in), then installs packages. Per-user settings run before
+`brew bundle` so a user who cannot write the shared Homebrew prefix still gets
+them; the vendor logo therefore marks detected OEM hardware, not a completed install.
 
 ### Adding a new OEM
 
@@ -113,10 +114,10 @@ If an OEM payload only applies to one model within a vendor family, gate the cop
 on DMI `product_name` as well as vendor. `Framework` alone is too broad — it would
 also match Framework laptops.
 
-If the OEM payload is a user-level config file that should survive failed setup
-retries, run its copy step **after** the versioned work block and make it
-idempotent (`install -d` + `install`). That way existing stamped systems still get
-the file and repeated logins safely refresh it.
+If the OEM payload is a user-level config file, run its copy step **outside and
+before** the versioned work block and make it idempotent (`install -d` +
+`install`). That way a failing `brew bundle` cannot skip it, existing stamped
+systems still get the file, and repeated logins safely refresh it.
 
 ## Sources
 
