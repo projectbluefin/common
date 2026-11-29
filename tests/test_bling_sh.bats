@@ -131,7 +131,7 @@ fi
 @test "bling.sh defines bat alias when bat exists" {
     make_mock bat 'exit 0'
 
-    assert_alias_defined cat "alias cat='bat --style=plain --pager=never'"
+    assert_alias_defined cat "alias cat='bat --style=plain -P'"
 }
 
 @test "bling.sh skips bat alias when bat is missing" {
