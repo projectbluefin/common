@@ -10,13 +10,27 @@ OEM_DIR="/usr/share/ublue-os/oem"
 # chassis_vendor covers Framework; sys_vendor covers ASUS.
 # Add a case arm + oem/<Name>/ directory to support a new OEM.
 CHASSIS_VENDOR=$(cat /sys/devices/virtual/dmi/id/chassis_vendor 2>/dev/null || true)
+CHASSIS_TYPE=$(cat /sys/devices/virtual/dmi/id/chassis_type 2>/dev/null || true)
 SYS_VENDOR=$(cat /sys/devices/virtual/dmi/id/sys_vendor 2>/dev/null || true)
 PRODUCT_NAME=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || true)
 
 case "${CHASSIS_VENDOR}:${SYS_VENDOR}" in
-    Framework:*)        VENDOR="Framework" ;;
-    *:ASUSTeK*|*:ASUS*) VENDOR="ASUS" ;;
-    *)                  exit 0 ;;
+    Framework:*)
+        VENDOR="Framework"
+        ;;
+    *:ASUSTeK*|*:ASUS*)
+        # Limit ASUS OEM setup to laptops, convertibles, and handhelds so
+        # desktop motherboards (e.g. chassis_type 3) are not treated as ROG laptops.
+        # 8=Portable, 9=Laptop, 10=Notebook, 11=Hand Held, 14=Sub Notebook,
+        # 30=Tablet, 31=Convertible, 32=Detachable.
+        case "${CHASSIS_TYPE}" in
+            8|9|10|11|14|30|31|32) VENDOR="ASUS" ;;
+            *) exit 0 ;;
+        esac
+        ;;
+    *)
+        exit 0
+        ;;
 esac
 
 [[ -d "${OEM_DIR}/${VENDOR}" ]] || exit 0
@@ -86,12 +100,12 @@ if version-script-check "oem-${VENDOR}" user 2; then
             "'$(cat "${OEM_DIR}/${VENDOR}/logo")'"
     fi
 
+    brew bundle --file="${OEM_DIR}/${VENDOR}/packages.Brewfile"
+
     if [[ "${VENDOR}" == "ASUS" ]]; then
         systemctl --user daemon-reload
         systemctl --user enable --now asusd-user.service || true
     fi
-
-    brew bundle --file="${OEM_DIR}/${VENDOR}/packages.Brewfile"
 
     # Record success only after brew bundle ran, so a failed install retries on
     # the next login instead of being permanently skipped.

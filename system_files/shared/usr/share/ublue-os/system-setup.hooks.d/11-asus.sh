@@ -7,11 +7,17 @@ SYSROOT="${SYSROOT:-}"
 source "${LIBSETUP}"
 
 SYS_VENDOR="$(cat "${SYSROOT}/sys/devices/virtual/dmi/id/sys_vendor" 2>/dev/null || true)"
+CHASSIS_TYPE="$(cat "${SYSROOT}/sys/devices/virtual/dmi/id/chassis_type" 2>/dev/null || true)"
 
-# Only run on ASUS hardware
+# Only run on ASUS laptops, convertibles, and handhelds (exclude desktop motherboards)
 if [[ ! "$SYS_VENDOR" =~ ASUSTeK|ASUS ]]; then
     exit 0
 fi
+
+case "${CHASSIS_TYPE}" in
+    8|9|10|11|14|30|31|32) ;;
+    *) exit 0 ;;
+esac
 
 # asusd is installed by the user-setup hook via brew on first login.
 # On subsequent boots, enable the system service once it exists.

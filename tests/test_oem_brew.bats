@@ -69,6 +69,7 @@ _patched_script() {
         -e "s|BREW_BIN=\"/home/linuxbrew/.linuxbrew/bin/brew\"|BREW_BIN=\"${WORKDIR}/bin/brew\"|" \
         -e "s|OEM_DIR=\"/usr/share/ublue-os/oem\"|OEM_DIR=\"${WORKDIR}/oem\"|" \
         -e "s|/sys/devices/virtual/dmi/id/chassis_vendor|${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor|g" \
+        -e "s|/sys/devices/virtual/dmi/id/chassis_type|${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type|g" \
         -e "s|/sys/devices/virtual/dmi/id/sys_vendor|${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor|g" \
         -e "s|/sys/devices/virtual/dmi/id/product_name|${WORKDIR}/sys/devices/virtual/dmi/id/product_name|g" \
         "${OEM_BREW_HOOK}" > "${patched_script}"
@@ -103,6 +104,7 @@ _assert_brew_bundle() {
 
 @test "oem-brew: ASUS sys vendor selects ASUS Brewfile for ASUSTeK" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
@@ -111,10 +113,34 @@ _assert_brew_bundle() {
 
 @test "oem-brew: ASUS sys vendor accepts the short ASUS form" {
     printf '%s\n' "ASUS Computer Inc." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
     _assert_brew_bundle ASUS
+}
+
+@test "oem-brew: ASUS desktop motherboard (chassis_type 3) exits without running OEM setup" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "asus-rog-symbolic" > "${WORKDIR}/oem/ASUS/logo"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/systemctl.log" ]
+    [ ! -e "${WORKDIR}/dconf.log" ]
+}
+
+@test "oem-brew: ASUS with missing chassis_type exits without running OEM setup" {
+    printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    rm -f "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/systemctl.log" ]
+    [ ! -e "${WORKDIR}/dconf.log" ]
 }
 
 @test "oem-brew: vendor text in sys_vendor does not spoof Framework detection" {
@@ -127,6 +153,7 @@ _assert_brew_bundle() {
 
 @test "oem-brew: vendor text in chassis_vendor does not spoof ASUS detection" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
@@ -142,13 +169,33 @@ _assert_brew_bundle() {
     [[ "${output}" == *"oem-brew: brew not found, will retry on next login"* ]]
 }
 
-@test "oem-brew: ASUS enables asusd-user.service with exact arguments" {
+@test "oem-brew: ASUS enables asusd-user.service after brew bundle" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+
+    cat > "${WORKDIR}/bin/brew" << 'BREW_MOCK_ORDER'
+#!/usr/bin/env bash
+printf 'brew %s\n' "$*" >> "${WORKDIR}/brew.log"
+if [[ "$1" == "shellenv" ]]; then
+    printf '# brew shellenv mock\n'
+elif [[ "$1" == "bundle" ]]; then
+    printf 'brew bundle\n' >> "${WORKDIR}/order.log"
+fi
+BREW_MOCK_ORDER
+    chmod +x "${WORKDIR}/bin/brew"
+
+    cat > "${WORKDIR}/bin/systemctl" << 'SYSTEMCTL_MOCK_ORDER'
+#!/usr/bin/env bash
+printf 'systemctl %s\n' "$*" >> "${WORKDIR}/systemctl.log"
+printf 'systemctl %s\n' "$*" >> "${WORKDIR}/order.log"
+SYSTEMCTL_MOCK_ORDER
+    chmod +x "${WORKDIR}/bin/systemctl"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
     grep -Fx -- 'systemctl --user daemon-reload' "${WORKDIR}/systemctl.log"
     grep -Fx -- 'systemctl --user enable --now asusd-user.service' "${WORKDIR}/systemctl.log"
+    [ "$(head -n1 "${WORKDIR}/order.log")" = "brew bundle" ]
 }
 
 @test "oem-brew: Framework does not enable the ASUS user service" {
@@ -161,6 +208,7 @@ _assert_brew_bundle() {
 
 @test "oem-brew: logo writes the exact dconf command arguments" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     printf '%s\n' "asus-rog-symbolic" > "${WORKDIR}/oem/ASUS/logo"
 
     run bash "$(_patched_script)"
@@ -215,13 +263,14 @@ _assert_brew_bundle() {
     run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/framework_tool"' "${FRAMEWORK_BREWFILE}"
 }
 
-@test "oem-brew: shipped ASUS Brewfile references upstream cask tokens" {
+@test "oem-brew: shipped ASUS Brewfile references only non-sudo upstream cask tokens" {
     # Sibling guard to the Framework check above: keep the OEM Brewfile
-    # cask names aligned with what the tap actually publishes, so a typo
-    # cannot regress ASUS first-boot the same way.
+    # cask names aligned with what the tap actually publishes, and ensure
+    # casks that require sudo (asusctl-linux) are not included because
+    # ublue-user-setup.service has no TTY for sudo authentication.
     grep -qFx 'tap "ublue-os/tap", trusted: true' "${ASUS_BREWFILE}"
-    grep -qFx 'cask "ublue-os/tap/asusctl-linux"' "${ASUS_BREWFILE}"
     grep -qFx 'cask "ublue-os/tap/rog-control-center-linux"' "${ASUS_BREWFILE}"
+    run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/asusctl-linux"' "${ASUS_BREWFILE}"
 }
 
 @test "oem-brew: Framework links wallpapers for secondary users when cask already installed" {
