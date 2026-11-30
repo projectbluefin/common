@@ -562,7 +562,32 @@ _run_contribute() {
     [ "${status}" -ne 0 ]
 }
 
-@test "contribute: HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 forwards GH_TOKEN for non-projectbluefin images" {
+@test "contribute: HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 alone still drops GH_TOKEN when gh is unavailable" {
+    rm -f "${WORKDIR}/bin/gh"
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+    ln -s "$(command -v sha256sum)" "${WORKDIR}/bin/sha256sum"
+    ln -s "$(command -v cut)" "${WORKDIR}/bin/cut"
+
+    run /usr/bin/env -i \
+        PATH="${WORKDIR}/bin" \
+        HOME="${WORKDIR}/home" \
+        CALLS="${WORKDIR}/calls.log" \
+        HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 \
+        GH_TOKEN="env-secret-token" \
+        /usr/bin/bash "${WORKDIR}/contribute.sh"
+
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"not forwarding GH_TOKEN"* ]]
+    [[ "${output}" == *"HIVE_CONTRIBUTE_NO_VERIFY=1"* ]]
+    [[ "${output}" == *"HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1"* ]]
+    run grep -A1 -F -- "podman run" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"--env GH_TOKEN"* ]]
+    [[ "${output}" != *"env-secret-token"* ]]
+}
+
+@test "contribute: HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 alone still drops GH_TOKEN for non-projectbluefin images" {
     mkdir -p "${WORKDIR}/home/.config/hive"
     : > "${WORKDIR}/home/.config/hive/contributor.env"
 
@@ -571,6 +596,30 @@ _run_contribute() {
         HOME="${WORKDIR}/home" \
         CALLS="${WORKDIR}/calls.log" \
         HIVE_CONTRIBUTE_IMAGE="ghcr.io/example/contribute:latest" \
+        HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 \
+        GH_TOKEN="env-secret-token" \
+        /usr/bin/bash "${WORKDIR}/contribute.sh"
+
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"not forwarding GH_TOKEN"* ]]
+    [[ "${output}" == *"HIVE_CONTRIBUTE_NO_VERIFY=1"* ]]
+    [[ "${output}" == *"HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1"* ]]
+    run grep -A1 -F -- "podman run" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"--env GH_TOKEN"* ]]
+    [[ "${output}" != *"env-secret-token"* ]]
+}
+
+@test "contribute: HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 with HIVE_CONTRIBUTE_NO_VERIFY=1 forwards GH_TOKEN for non-projectbluefin images" {
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+
+    run /usr/bin/env -i \
+        PATH="${WORKDIR}/bin:/usr/bin:/bin" \
+        HOME="${WORKDIR}/home" \
+        CALLS="${WORKDIR}/calls.log" \
+        HIVE_CONTRIBUTE_IMAGE="ghcr.io/example/contribute:latest" \
+        HIVE_CONTRIBUTE_NO_VERIFY=1 \
         HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 \
         GH_TOKEN="env-secret-token" \
         /usr/bin/bash "${WORKDIR}/contribute.sh"
