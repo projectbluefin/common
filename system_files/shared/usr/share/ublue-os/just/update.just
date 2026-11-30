@@ -89,12 +89,14 @@ toggle-updates ACTION="prompt":
             ;;
     esac
 
-    # uupd has a second trigger, uupd-resume.timer, that must follow the main
-    # timer. The AC-connect trigger (uupd-on-ac.service) checks uupd.timer itself.
-    # Only the main timer is started on enable: uupd-resume.timer is a
-    # post-suspend one-shot (OnActiveSec=20min) and must only arm on resume.
+    # Images own their uupd units. If the image also ships uupd-resume.timer,
+    # toggle it alongside uupd.timer, but start only uupd.timer on enable:
+    # uupd-resume.timer is a post-suspend one-shot and must only arm on resume.
     if systemctl cat -- uupd.timer &> /dev/null; then
-        TIMERS=(uupd.timer uupd-resume.timer)
+        TIMERS=(uupd.timer)
+        if systemctl cat -- uupd-resume.timer &> /dev/null; then
+            TIMERS+=(uupd-resume.timer)
+        fi
     else
         TIMERS=(rpm-ostreed-automatic.timer)
     fi

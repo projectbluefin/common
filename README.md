@@ -90,11 +90,10 @@ Flatpaks, Distrobox containers, and Homebrew together. To keep image updates
 enabled while choosing a different Flatpak cadence, disable only uupd's
 Flatpak module.
 
-`/etc/uupd/config.json` ships on every image — it already sets
-`modules.distrobox.disable = true` — so it always exists and must be edited
-with `jq`, never overwritten with a fresh payload. This snippet refuses to
-install an empty or invalid result, so a missing `jq` or a failed edit cannot
-wipe the shipped config:
+Each image ships its own `/etc/uupd/config.json` and `uupd` systemd units, so
+`/etc/uupd/config.json` should be edited with `jq`, never overwritten with a
+fresh payload. This snippet refuses to install an empty or invalid result, so a
+missing `jq` or a failed edit cannot wipe the shipped config:
 
 ```bash
 command -v jq   # required; install jq first if this prints nothing
