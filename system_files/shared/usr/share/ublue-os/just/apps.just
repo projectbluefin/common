@@ -122,8 +122,4 @@ install-asus:
     sudo udevadm control --reload
     sudo udevadm trigger
     echo ""
-    echo "Enabling user daemon..."
-    systemctl --user daemon-reload
-    systemctl --user enable --now asusd-user.service
-    echo ""
     echo "ASUS tools installed! Run 'rog-control-center' or find it in your app launcher."

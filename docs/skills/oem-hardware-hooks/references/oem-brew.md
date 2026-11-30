@@ -42,13 +42,14 @@ must re-run the hook to pick up a new payload.
 | Vendor | Packages | Logo |
 |---|---|---|
 | `Framework` | `framework-tool`, `framework-wallpapers` | `framework-logo-symbolic` |
-| `ASUS` | `rog-control-center-linux` | `asus-rog-symbolic` |
+| `ASUS` | _(none — use `ujust install-asus`)_ | `asus-rog-symbolic` |
 
 Note: `ASUS` matching is gated on portable/laptop/handheld `chassis_type` values
 (`8`, `9`, `10`, `11`, `14`, `30`, `31`, `32`) so ASUS desktop motherboards do
 not trigger laptop setup. `asusctl-linux` is excluded from `packages.Brewfile`
 because its postflight uses `sudo`, which cannot authenticate inside
-`ublue-user-setup.service`; users can install it interactively with `ujust install-asus`.
+`ublue-user-setup.service`; `rog-control-center-linux` requires that daemon, so
+users install both interactively with `ujust install-asus`.
 
 ### Version stamp
 

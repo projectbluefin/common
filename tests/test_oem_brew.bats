@@ -244,14 +244,13 @@ _assert_brew_bundle() {
     run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/framework_tool"' "${FRAMEWORK_BREWFILE}"
 }
 
-@test "oem-brew: shipped ASUS Brewfile references only non-sudo upstream cask tokens" {
-    # Sibling guard to the Framework check above: keep the OEM Brewfile
-    # cask names aligned with what the tap actually publishes, and ensure
-    # casks that require sudo (asusctl-linux) are not included because
-    # ublue-user-setup.service has no TTY for sudo authentication.
+@test "oem-brew: shipped ASUS Brewfile excludes sudo-requiring and daemon-dependent casks" {
+    # Sibling guard to the Framework check above: ensure casks that require sudo
+    # (asusctl-linux) or depend on its root daemon (rog-control-center-linux)
+    # are not installed unattended by ublue-user-setup.service (no TTY for sudo).
     grep -qFx 'tap "ublue-os/tap", trusted: true' "${ASUS_BREWFILE}"
-    grep -qFx 'cask "ublue-os/tap/rog-control-center-linux"' "${ASUS_BREWFILE}"
     run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/asusctl-linux"' "${ASUS_BREWFILE}"
+    run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/rog-control-center-linux"' "${ASUS_BREWFILE}"
 }
 
 @test "oem-brew: Framework links wallpapers for secondary users when cask already installed" {
