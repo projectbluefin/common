@@ -19,7 +19,7 @@ case "${CHASSIS_TYPE}" in
     *) exit 0 ;;
 esac
 
-# asusd is installed by the user-setup hook via brew on first login.
+# asusd is installed by `ujust install-asus`, not by the user-setup hook.
 # On subsequent boots, enable the system service once it exists.
 if ! systemctl list-unit-files asusd.service &>/dev/null; then
     echo "asus-setup: asusd.service not present yet, skipping"

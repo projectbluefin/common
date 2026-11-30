@@ -102,11 +102,6 @@ if version-script-check "oem-${VENDOR}" user 2; then
 
     brew bundle --file="${OEM_DIR}/${VENDOR}/packages.Brewfile"
 
-    if [[ "${VENDOR}" == "ASUS" ]]; then
-        systemctl --user daemon-reload
-        systemctl --user enable --now asusd-user.service || true
-    fi
-
     # Record success only after brew bundle ran, so a failed install retries on
     # the next login instead of being permanently skipped.
     version-script-commit "oem-${VENDOR}" user 2

@@ -169,33 +169,14 @@ _assert_brew_bundle() {
     [[ "${output}" == *"oem-brew: brew not found, will retry on next login"* ]]
 }
 
-@test "oem-brew: ASUS enables asusd-user.service after brew bundle" {
+@test "oem-brew: ASUS does not enable the removed asusd-user.service" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
     printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
-    cat > "${WORKDIR}/bin/brew" << 'BREW_MOCK_ORDER'
-#!/usr/bin/env bash
-printf 'brew %s\n' "$*" >> "${WORKDIR}/brew.log"
-if [[ "$1" == "shellenv" ]]; then
-    printf '# brew shellenv mock\n'
-elif [[ "$1" == "bundle" ]]; then
-    printf 'brew bundle\n' >> "${WORKDIR}/order.log"
-fi
-BREW_MOCK_ORDER
-    chmod +x "${WORKDIR}/bin/brew"
-
-    cat > "${WORKDIR}/bin/systemctl" << 'SYSTEMCTL_MOCK_ORDER'
-#!/usr/bin/env bash
-printf 'systemctl %s\n' "$*" >> "${WORKDIR}/systemctl.log"
-printf 'systemctl %s\n' "$*" >> "${WORKDIR}/order.log"
-SYSTEMCTL_MOCK_ORDER
-    chmod +x "${WORKDIR}/bin/systemctl"
-
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
-    grep -Fx -- 'systemctl --user daemon-reload' "${WORKDIR}/systemctl.log"
-    grep -Fx -- 'systemctl --user enable --now asusd-user.service' "${WORKDIR}/systemctl.log"
-    [ "$(head -n1 "${WORKDIR}/order.log")" = "brew bundle" ]
+    _assert_brew_bundle ASUS
+    [ ! -e "${WORKDIR}/systemctl.log" ]
 }
 
 @test "oem-brew: Framework does not enable the ASUS user service" {
