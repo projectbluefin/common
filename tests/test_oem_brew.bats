@@ -149,11 +149,28 @@ _assert_brew_bundle() {
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
-    grep -Fx -- "dconf reset /org/gnome/shell/extensions/custom-command-list/menuicon-setting" \
-        "${WORKDIR}/dconf.log"
-    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
+    local key="/org/gnome/shell/extensions/custom-command-list/menuicon-setting"
+    [ "$(cat "${WORKDIR}/dconf.log")" = "$(printf 'dconf read %s\ndconf reset %s' "${key}" "${key}")" ]
     [ ! -e "${WORKDIR}/brew.log" ]
     [ ! -e "${WORKDIR}/dconf-value" ]
+}
+
+@test "oem-brew: ASUS desktop keeps a ROG logo the user picks after the reset" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/dconf-value" ]
+
+    # The user deliberately picks the ROG icon afterwards; the one-time reset
+    # must not clear it on the next login.
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf-value")" = "'asus-rog-symbolic'" ]
 }
 
 @test "oem-brew: ASUS desktop leaves a non-ROG menu logo alone" {
@@ -163,8 +180,7 @@ _assert_brew_bundle() {
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
-    ! grep -q '^dconf reset ' "${WORKDIR}/dconf.log"
-    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
     [ "$(cat "${WORKDIR}/dconf-value")" = "'ublue-logo-symbolic'" ]
 }
 
@@ -174,8 +190,7 @@ _assert_brew_bundle() {
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
-    ! grep -q '^dconf reset ' "${WORKDIR}/dconf.log"
-    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
 }
 
 @test "oem-brew: ASUS with missing chassis_type exits without running OEM setup" {

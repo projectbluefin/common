@@ -54,8 +54,9 @@ users install both interactively with `ujust install-asus`.
 Because earlier hook versions set the ROG logo before the Brewfile failed, the
 desktop branch also reads `menuicon-setting` and, while it still equals
 `asus-rog-symbolic`, resets that one key so the distro default icon comes back.
-The check runs on every login (outside the version stamp), since desktops never
-reach `version-script-check`; any other icon value is left untouched.
+The check runs once per user, recorded under its own `oem-asus-logo-reset user 1`
+stamp, so a ROG logo the user picks later is kept; any other icon value is left
+untouched.
 
 ### Version stamp
 

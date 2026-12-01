@@ -17,16 +17,19 @@ PRODUCT_NAME=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || true)
 # Older hook versions set the ASUS ROG menu logo on every ASUS machine, before
 # the OEM Brewfile could fail, so desktop motherboards that are excluded below
 # can still carry that logo. Drop the stale override only while the key still
-# holds the ROG logo, leaving any other icon choice alone.
+# holds the ROG logo, then record the attempt under its own stamp so a ROG logo
+# the user picks afterwards is kept. Any other icon choice is left alone.
 clear_stale_asus_logo() {
     local key="/org/gnome/shell/extensions/custom-command-list/menuicon-setting"
-    command -v dconf > /dev/null 2>&1 || return 0
     local current
-    current=$(dconf read "${key}" 2>/dev/null || true)
-    current="${current//\'/}"
-    [[ "${current}" == "asus-rog-symbolic" ]] || return 0
-    dconf reset "${key}" 2>/dev/null || true
-    echo "oem-brew: cleared stale ASUS ROG menu logo on a non-laptop chassis"
+    command -v dconf > /dev/null 2>&1 || return 0
+    version-script-check oem-asus-logo-reset user 1 || return 0
+    current=$(dconf read "${key}" 2>/dev/null) || return 0
+    if [[ "${current}" == "'asus-rog-symbolic'" ]]; then
+        dconf reset "${key}" || return 0
+        echo "oem-brew: cleared stale ASUS ROG menu logo on a non-laptop chassis"
+    fi
+    version-script-commit oem-asus-logo-reset user 1
 }
 
 case "${CHASSIS_VENDOR}:${SYS_VENDOR}" in
