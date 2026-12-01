@@ -191,8 +191,18 @@ EOF
     [ "${status}" -eq 0 ]
 }
 
+@test "11-asus: exits cleanly on ASUS desktop motherboard (chassis_type 3)" {
+    echo "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    run bash "${ASUS_HOOK}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"ASUS hardware detected"* ]]
+    [[ "${output}" != *"mock: systemctl enable"* ]]
+}
+
 @test "11-asus: detects ASUSTeK and enables asusd service" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     run bash "${ASUS_HOOK}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"ASUS hardware detected"* ]]
@@ -202,6 +212,7 @@ EOF
 
 @test "11-asus: detects ASUS (short form) and runs setup" {
     echo "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     run bash "${ASUS_HOOK}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"ASUS"* ]]
@@ -209,6 +220,7 @@ EOF
 
 @test "11-asus: reloads udev and skips the version commit when enable fails" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     # asusd failing to start is transient: udev must still be reloaded and the
     # version left unrecorded so the hook retries on the next boot.
     cat > "${WORKDIR}/bin/systemctl" << 'EOF'
@@ -231,6 +243,7 @@ EOF
 
 @test "11-asus: records the version when asus-shutdown.service is absent" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     # asus-shutdown.service is optional: a permanently missing unit must not
     # block the commit, otherwise the hook reloads udev on every boot forever.
     cat > "${WORKDIR}/bin/systemctl" << 'EOF'
@@ -253,6 +266,7 @@ EOF
 
 @test "11-asus: second boot does nothing when asus-shutdown.service stays absent" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     cat > "${WORKDIR}/bin/systemctl" << 'EOF'
 #!/bin/bash
 case "$*" in
@@ -274,6 +288,7 @@ EOF
 
 @test "11-asus: records the version after a successful run" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     run bash "${ASUS_HOOK}"
     [ "${status}" -eq 0 ]
     run jq -r '.version.system.asus' "${SETUP_CHECKER_FILE}"
@@ -282,6 +297,7 @@ EOF
 
 @test "11-asus: skips when asusd.service not installed" {
     echo "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    echo "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     # Override systemctl to report asusd.service not found
     cat > "${WORKDIR}/bin/systemctl" << 'EOF'
 #!/bin/bash

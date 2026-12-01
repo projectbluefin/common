@@ -89,6 +89,8 @@ _assert_tap_then_trust() {
     _assert_tap_then_trust "ublue-os/tap"
     grep -qx "brew install --cask ublue-os/tap/asusctl-linux" "${WORKDIR}/brew.log"
     grep -qx "brew install --cask ublue-os/tap/rog-control-center-linux" "${WORKDIR}/brew.log"
+    # sudo is mocked too, so only a --user call would reach the systemctl mock.
+    [ ! -e "${WORKDIR}/systemctl.log" ]
 }
 
 @test "install-asus survives a tap that already exists under set -euo pipefail" {
