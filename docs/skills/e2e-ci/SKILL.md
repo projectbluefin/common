@@ -47,6 +47,7 @@ Actions authoring unrelated to the `common` test workflows.
 - Runs on PRs to `main` and on `merge_group`
 - Builds the PR's `common` layer candidate first
 - Composes a downstream test image from `ghcr.io/projectbluefin/dakota:testing` as `dakota-common:e2e-pr-<number>-<sha>` by overlaying `/system_files/shared` and `/system_files/bluefin`
+- Names the composed image with both `dakota` and the `-common` suffix. The pinned testsuite uses the first part to select Dakota checks and the suffix to recognize the Common overlay, so both parts are required; its Dakota classification fix is pinned in `run-testsuite.yml`.
 - Recompiles GSettings schemas in the composed image
 - Pushes the composed image to GHCR and runs the local testsuite wrapper with `suites: common`
 
