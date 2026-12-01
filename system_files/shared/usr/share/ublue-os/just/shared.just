@@ -49,18 +49,22 @@ contribute:
     fi
 
     # Provenance: verify the build-provenance attestation of the exact digest
-    # pulled before running it with --pull=never. Only ghcr.io/projectbluefin/*
-    # refs can be verified; a host with gh fails closed on verification failure.
-    # Whenever provenance is not verified (missing gh, non-projectbluefin image,
-    # or HIVE_CONTRIBUTE_NO_VERIFY=1), GH_TOKEN is NOT forwarded into the
-    # container unless both HIVE_CONTRIBUTE_NO_VERIFY=1 and
-    # HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 are set.
+    # pulled, then launch that same digest-pinned ref with --pull=never so a
+    # concurrent local retag or pull cannot swap the image between check and
+    # run. Only ghcr.io/projectbluefin/* refs can be verified; a host with gh
+    # fails closed on verification failure. Whenever provenance is not verified
+    # (missing gh, non-projectbluefin image, or HIVE_CONTRIBUTE_NO_VERIFY=1),
+    # GH_TOKEN is NOT forwarded into the container unless both
+    # HIVE_CONTRIBUTE_NO_VERIFY=1 and HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1
+    # are set.
     podman pull --quiet "${IMAGE}" >/dev/null
     VERIFY_REF="${IMAGE}"
     DIGEST="$(podman image inspect --format '{{{{.Digest}}' "${IMAGE}" 2>/dev/null || true)"
-    if [[ "${DIGEST}" == sha256:* ]]; then
+    if [[ "${DIGEST}" =~ ^sha256:[0-9a-f]+$ ]]; then
         REPO="${IMAGE%%@*}"
-        REPO="${REPO%:*}"
+        if [[ "${REPO##*/}" == *:* ]]; then
+            REPO="${REPO%:*}"
+        fi
         VERIFY_REF="${REPO}@${DIGEST}"
     fi
     PROVENANCE_VERIFIED=0
@@ -117,7 +121,7 @@ contribute:
         fi
     fi
 
-    ARGS+=("${IMAGE}")
+    ARGS+=("${VERIFY_REF}")
 
     echo "contribute: hive ${HUB}"
     exec "${ARGS[@]}"

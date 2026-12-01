@@ -58,12 +58,16 @@ EOF
 
     # podman stub: succeeds by default; "--runtime=krun info" fails unless
     # KRUN_AVAILABLE=1 is set, so tests can toggle the isolation-tier path.
+    # "image inspect" prints PODMAN_STUB_DIGEST when set.
     cat > "${WORKDIR}/bin/podman" <<'EOF'
 #!/usr/bin/bash
 printf 'podman %s\n' "$*" >> "${CALLS}"
 printf 'podman-env GH_TOKEN=%s\n' "${GH_TOKEN:-}" >> "${CALLS}"
 if [[ "$1" == "--runtime=krun" ]]; then
     [[ "${KRUN_AVAILABLE:-0}" == 1 ]] && exit 0 || exit 1
+fi
+if [[ "$1" == "image" && "$2" == "inspect" && -n "${PODMAN_STUB_DIGEST:-}" ]]; then
+    printf '%s\n' "${PODMAN_STUB_DIGEST}"
 fi
 exit 0
 EOF
@@ -248,6 +252,7 @@ _run_contribute() {
         KRUN_AVAILABLE="${KRUN_AVAILABLE:-0}" \
         GH_STUB_TOKEN="${GH_STUB_TOKEN:-}" \
         GH_ATTEST_FAIL="${GH_ATTEST_FAIL:-0}" \
+        PODMAN_STUB_DIGEST="${PODMAN_STUB_DIGEST:-}" \
         /usr/bin/bash "${WORKDIR}/contribute.sh"
 }
 
@@ -633,4 +638,69 @@ _run_contribute() {
     run grep -A1 -F -- "podman run" "${WORKDIR}/calls.log"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"podman-env GH_TOKEN=env-secret-token"* ]]
+}
+
+@test "contribute: launches the verified digest ref instead of the mutable tag" {
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+    local digest="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    local expected_ref="ghcr.io/projectbluefin/contribute@${digest}"
+    PODMAN_STUB_DIGEST="${digest}"
+    GH_STUB_TOKEN="stub-token-value"
+
+    _run_contribute
+
+    [ "${status}" -eq 0 ]
+    run grep -F -- "gh attestation verify oci://${expected_ref} --repo projectbluefin/contribute" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    run grep -F -- "podman run --pull=never" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *" ${expected_ref}" ]]
+    [[ "${output}" != *":stable"* ]]
+    [[ "${output}" == *"--env GH_TOKEN "* ]]
+}
+
+@test "contribute: falls back to IMAGE ref when podman image inspect returns no digest" {
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+
+    _run_contribute
+
+    [ "${status}" -eq 0 ]
+    run grep -F -- "podman run --pull=never" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *" ghcr.io/projectbluefin/contribute:stable" ]]
+}
+
+@test "contribute: ignores malformed digest output from podman image inspect" {
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+    PODMAN_STUB_DIGEST="sha256:"
+
+    _run_contribute
+
+    [ "${status}" -eq 0 ]
+    run grep -F -- "podman run --pull=never" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *" ghcr.io/projectbluefin/contribute:stable" ]]
+}
+
+@test "contribute: preserves registry port when pinning a tagless image to its digest" {
+    mkdir -p "${WORKDIR}/home/.config/hive"
+    : > "${WORKDIR}/home/.config/hive/contributor.env"
+    local digest="sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+    local expected_ref="localhost:5000/contribute@${digest}"
+
+    run /usr/bin/env -i \
+        PATH="${WORKDIR}/bin:/usr/bin:/bin" \
+        HOME="${WORKDIR}/home" \
+        CALLS="${WORKDIR}/calls.log" \
+        HIVE_CONTRIBUTE_IMAGE="localhost:5000/contribute" \
+        PODMAN_STUB_DIGEST="${digest}" \
+        /usr/bin/bash "${WORKDIR}/contribute.sh"
+
+    [ "${status}" -eq 0 ]
+    run grep -F -- "podman run --pull=never" "${WORKDIR}/calls.log"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *" ${expected_ref}" ]]
 }
