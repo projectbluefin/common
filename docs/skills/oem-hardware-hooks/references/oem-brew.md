@@ -51,6 +51,13 @@ because its postflight uses `sudo`, which cannot authenticate inside
 `ublue-user-setup.service`; `rog-control-center-linux` requires that daemon, so
 users install both interactively with `ujust install-asus`.
 
+Because earlier hook versions set the ROG logo before the Brewfile failed, the
+desktop branch also reads `menuicon-setting` and, while it still equals
+`asus-rog-symbolic`, resets that one key so the distro default icon comes back.
+The check runs once per user, recorded under its own `oem-asus-logo-reset user 1`
+stamp, so a ROG logo the user picks later is kept; any other icon value is left
+untouched.
+
 ### Version stamp
 
 The stamp slug is `oem-<Vendor> user 2`. This is intentionally separate from

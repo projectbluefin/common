@@ -45,9 +45,16 @@ printf 'systemctl %s\n' "$*" >> "${WORKDIR}/systemctl.log"
 SYSTEMCTL_MOCK
     chmod +x "${WORKDIR}/bin/systemctl"
 
+    # dconf mock keeps a single key value so read/reset behave like the real
+    # command: write stores the last argument, reset drops the override.
     cat > "${WORKDIR}/bin/dconf" << 'DCONF_MOCK'
 #!/usr/bin/env bash
 printf 'dconf %s\n' "$*" >> "${WORKDIR}/dconf.log"
+case "$1" in
+    read) cat "${WORKDIR}/dconf-value" 2>/dev/null || true ;;
+    write) printf '%s\n' "$3" > "${WORKDIR}/dconf-value" ;;
+    reset) rm -f "${WORKDIR}/dconf-value" ;;
+esac
 DCONF_MOCK
     chmod +x "${WORKDIR}/bin/dconf"
 
@@ -129,7 +136,61 @@ _assert_brew_bundle() {
     [ "${status}" -eq 0 ]
     [ ! -e "${WORKDIR}/brew.log" ]
     [ ! -e "${WORKDIR}/systemctl.log" ]
-    [ ! -e "${WORKDIR}/dconf.log" ]
+    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
+}
+
+@test "oem-brew: ASUS desktop resets a stale ROG menu logo left by the old hook" {
+    # projectbluefin/common#1776 — the pre-gating hook wrote asus-rog-symbolic
+    # before the Brewfile failed, so desktop motherboards can still carry the
+    # laptop logo with no later login clearing it.
+    printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    local key="/org/gnome/shell/extensions/custom-command-list/menuicon-setting"
+    [ "$(cat "${WORKDIR}/dconf.log")" = "$(printf 'dconf read %s\ndconf reset %s' "${key}" "${key}")" ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/dconf-value" ]
+}
+
+@test "oem-brew: ASUS desktop keeps a ROG logo the user picks after the reset" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/dconf-value" ]
+
+    # The user deliberately picks the ROG icon afterwards; the one-time reset
+    # must not clear it on the next login.
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf-value")" = "'asus-rog-symbolic'" ]
+}
+
+@test "oem-brew: ASUS desktop leaves a non-ROG menu logo alone" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'ublue-logo-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
+    [ "$(cat "${WORKDIR}/dconf-value")" = "'ublue-logo-symbolic'" ]
+}
+
+@test "oem-brew: ASUS desktop with no menu logo override runs no dconf change" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
 }
 
 @test "oem-brew: ASUS with missing chassis_type exits without running OEM setup" {
@@ -140,7 +201,7 @@ _assert_brew_bundle() {
     [ "${status}" -eq 0 ]
     [ ! -e "${WORKDIR}/brew.log" ]
     [ ! -e "${WORKDIR}/systemctl.log" ]
-    [ ! -e "${WORKDIR}/dconf.log" ]
+    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
 }
 
 @test "oem-brew: vendor text in sys_vendor does not spoof Framework detection" {
@@ -196,6 +257,7 @@ _assert_brew_bundle() {
     [ "${status}" -eq 0 ]
     grep -Fx -- "dconf write /org/gnome/shell/extensions/custom-command-list/menuicon-setting 'asus-rog-symbolic'" \
         "${WORKDIR}/dconf.log"
+    ! grep -q '^dconf reset ' "${WORKDIR}/dconf.log"
 }
 
 @test "oem-brew: Framework Desktop installs its exact WirePlumber payload" {
