@@ -48,11 +48,13 @@ contribute:
         GH_TOKEN_VALUE="$(gh auth token --hostname github.com 2>/dev/null || true)"
     fi
 
-    # Provenance: the worker receives the user's GitHub token, so verify the
-    # build-provenance attestation of the exact digest pulled before running it
-    # with --pull=never. Only ghcr.io/projectbluefin/* refs are checked; a host
-    # without gh warns and runs unverified, a host with gh fails closed.
-    # HIVE_CONTRIBUTE_NO_VERIFY=1 is the escape hatch for a Sigstore/GitHub outage.
+    # Provenance: verify the build-provenance attestation of the exact digest
+    # pulled before running it with --pull=never. Only ghcr.io/projectbluefin/*
+    # refs can be verified; a host with gh fails closed on verification failure.
+    # Whenever provenance is not verified (missing gh, non-projectbluefin image,
+    # or HIVE_CONTRIBUTE_NO_VERIFY=1), GH_TOKEN is NOT forwarded into the
+    # container unless both HIVE_CONTRIBUTE_NO_VERIFY=1 and
+    # HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 are set.
     podman pull --quiet "${IMAGE}" >/dev/null
     VERIFY_REF="${IMAGE}"
     DIGEST="$(podman image inspect --format '{{{{.Digest}}' "${IMAGE}" 2>/dev/null || true)"
@@ -61,6 +63,7 @@ contribute:
         REPO="${REPO%:*}"
         VERIFY_REF="${REPO}@${DIGEST}"
     fi
+    PROVENANCE_VERIFIED=0
     if [[ "${VERIFY_REF}" == ghcr.io/projectbluefin/* ]]; then
         SIGNER="${VERIFY_REF%%@*}"
         SIGNER="${SIGNER%:*}"
@@ -68,14 +71,17 @@ contribute:
         if [[ "${HIVE_CONTRIBUTE_NO_VERIFY:-0}" == 1 ]]; then
             echo "contribute: HIVE_CONTRIBUTE_NO_VERIFY=1: launching ${VERIFY_REF} WITHOUT provenance verification." >&2
         elif ! command -v gh &>/dev/null; then
-            echo "contribute: gh is unavailable; launching ${VERIFY_REF} WITHOUT provenance verification." >&2
+            echo "contribute: gh is unavailable; launching ${VERIFY_REF} WITHOUT provenance verification. Install gh (brew install gh) to verify provenance." >&2
         elif ! VERIFY_OUTPUT="$(gh attestation verify "oci://${VERIFY_REF}" --repo "${SIGNER}" 2>&1)"; then
             echo "${VERIFY_OUTPUT}" >&2
-            echo "contribute: build-provenance verification failed for ${VERIFY_REF}; refusing to launch. If Sigstore or the GitHub API is down and you accept the risk, rerun with HIVE_CONTRIBUTE_NO_VERIFY=1." >&2
+            echo "contribute: build-provenance verification failed for ${VERIFY_REF}; refusing to launch. If Sigstore or the GitHub API is down and you accept the risk, rerun with HIVE_CONTRIBUTE_NO_VERIFY=1 (which also drops GH_TOKEN unless HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 is set)." >&2
             exit 1
         else
+            PROVENANCE_VERIFIED=1
             echo "contribute: build provenance verified: ${VERIFY_REF}"
         fi
+    else
+        echo "contribute: ${VERIFY_REF} is outside ghcr.io/projectbluefin/*; launching WITHOUT provenance verification." >&2
     fi
 
     ARGS=(
@@ -92,11 +98,23 @@ contribute:
     # --memory keeps a runaway worker from spilling into host swap.
     ARGS+=(--memory "${MEMORY}" --memory-swap "${MEMORY}" --cpus "${CPUS}")
 
+    # Only forward the GitHub token after provenance has been verified, unless
+    # the user explicitly opts in with both HIVE_CONTRIBUTE_NO_VERIFY=1 and
+    # HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1.
     # By name only: podman reads the value from this process's environment,
     # so the token never appears in podman's argv (visible in ps).
     if [[ -n "${GH_TOKEN_VALUE}" ]]; then
-        export GH_TOKEN="${GH_TOKEN_VALUE}"
-        ARGS+=(--env GH_TOKEN)
+        if [[ "${PROVENANCE_VERIFIED}" == 1 ]]; then
+            export GH_TOKEN="${GH_TOKEN_VALUE}"
+            ARGS+=(--env GH_TOKEN)
+        elif [[ "${HIVE_CONTRIBUTE_NO_VERIFY:-0}" == 1 && "${HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN:-0}" == 1 ]]; then
+            echo "contribute: WARNING — HIVE_CONTRIBUTE_NO_VERIFY=1 and HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1: forwarding GH_TOKEN to unverified image ${VERIFY_REF}." >&2
+            export GH_TOKEN="${GH_TOKEN_VALUE}"
+            ARGS+=(--env GH_TOKEN)
+        else
+            echo "contribute: provenance was not verified for ${VERIFY_REF}; not forwarding GH_TOKEN. To accept the risk, set both HIVE_CONTRIBUTE_NO_VERIFY=1 and HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1." >&2
+            unset GH_TOKEN GITHUB_TOKEN
+        fi
     fi
 
     ARGS+=("${IMAGE}")

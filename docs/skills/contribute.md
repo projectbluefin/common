@@ -54,15 +54,22 @@ across bluefin, bluefin-lts, aurora, and dakota (all consumers of
   `4g`) with `--memory-swap` pinned to the same value, and `--cpus` (default
   `2`) — matching upstream's contributor envelope
   (`contributor_memory_limit_gib` / `contributor_cpu_limit`).
-- **GitHub token forwarded by name.** Resolved from `GH_TOKEN`, `GITHUB_TOKEN`,
-  or `gh auth token --hostname github.com`, in that order; exported and passed
-  to the container as `--env GH_TOKEN` (name only, so the value never appears
-  in podman's argv).
+- **GitHub token forwarded by name, only after provenance verification.**
+  Resolved from `GH_TOKEN`, `GITHUB_TOKEN`, or `gh auth token --hostname github.com`,
+  in that order; exported and passed to the container as `--env GH_TOKEN` (name
+  only, so the value never appears in podman's argv). Whenever image provenance
+  was not verified (missing `gh`, an image outside `ghcr.io/projectbluefin/*`,
+  or `HIVE_CONTRIBUTE_NO_VERIFY=1`), the token is dropped and `GH_TOKEN` /
+  `GITHUB_TOKEN` are unset before launch unless both
+  `HIVE_CONTRIBUTE_NO_VERIFY=1` and `HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1`
+  are set.
 - **Image provenance verified before launch.** The recipe pulls the image,
   runs `gh attestation verify oci://<pulled digest> --repo projectbluefin/contribute`,
   and launches with `--pull=never`. A failed check refuses to launch; a host
-  without `gh` warns and runs unverified. `HIVE_CONTRIBUTE_NO_VERIFY=1` skips
-  the check (outage escape hatch).
+  without `gh` or a non-`ghcr.io/projectbluefin/*` image warns and launches
+  unverified without forwarding `GH_TOKEN`. `HIVE_CONTRIBUTE_NO_VERIFY=1` skips
+  the check (outage escape hatch) and also drops `GH_TOKEN` unless
+  `HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1` is also set.
 - **Default hub.** `wss://hosted-projectbluefin-knuckle-gjvq.hive.hivecommons.dev/api/contribute/ws`
   — projectbluefin's own hosted Hive. Override with
   `HIVE_CONTRIBUTE_HUB`.
@@ -76,7 +83,8 @@ across bluefin, bluefin-lts, aurora, and dakota (all consumers of
 | `HIVE_CONTRIBUTE_MEMORY` | `4g` |
 | `HIVE_CONTRIBUTE_CPUS` | `2` |
 | `HIVE_CONTRIBUTE_REGISTRATION` | `${HOME}/.config/hive/contributor.env` |
-| `HIVE_CONTRIBUTE_NO_VERIFY` | `0` (set `1` to skip provenance verification) |
+| `HIVE_CONTRIBUTE_NO_VERIFY` | `0` (set `1` to skip provenance verification; still drops `GH_TOKEN`) |
+| `HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN` | `0` (set `1` together with `HIVE_CONTRIBUTE_NO_VERIFY=1` to forward `GH_TOKEN` to an unverified image) |
 
 ## Verification
 
