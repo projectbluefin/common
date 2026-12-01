@@ -14,6 +14,21 @@ CHASSIS_TYPE=$(cat /sys/devices/virtual/dmi/id/chassis_type 2>/dev/null || true)
 SYS_VENDOR=$(cat /sys/devices/virtual/dmi/id/sys_vendor 2>/dev/null || true)
 PRODUCT_NAME=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || true)
 
+# Older hook versions set the ASUS ROG menu logo on every ASUS machine, before
+# the OEM Brewfile could fail, so desktop motherboards that are excluded below
+# can still carry that logo. Drop the stale override only while the key still
+# holds the ROG logo, leaving any other icon choice alone.
+clear_stale_asus_logo() {
+    local key="/org/gnome/shell/extensions/custom-command-list/menuicon-setting"
+    command -v dconf > /dev/null 2>&1 || return 0
+    local current
+    current=$(dconf read "${key}" 2>/dev/null || true)
+    current="${current//\'/}"
+    [[ "${current}" == "asus-rog-symbolic" ]] || return 0
+    dconf reset "${key}" 2>/dev/null || true
+    echo "oem-brew: cleared stale ASUS ROG menu logo on a non-laptop chassis"
+}
+
 case "${CHASSIS_VENDOR}:${SYS_VENDOR}" in
     Framework:*)
         VENDOR="Framework"
@@ -25,7 +40,10 @@ case "${CHASSIS_VENDOR}:${SYS_VENDOR}" in
         # 30=Tablet, 31=Convertible, 32=Detachable.
         case "${CHASSIS_TYPE}" in
             8|9|10|11|14|30|31|32) VENDOR="ASUS" ;;
-            *) exit 0 ;;
+            *)
+                clear_stale_asus_logo
+                exit 0
+                ;;
         esac
         ;;
     *)
