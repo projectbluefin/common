@@ -76,6 +76,9 @@ contribute:
             echo "contribute: HIVE_CONTRIBUTE_NO_VERIFY=1: launching ${VERIFY_REF} WITHOUT provenance verification." >&2
         elif ! command -v gh &>/dev/null; then
             echo "contribute: gh is unavailable; launching ${VERIFY_REF} WITHOUT provenance verification. Install gh (brew install gh) to verify provenance." >&2
+        elif [[ ! "${VERIFY_REF}" =~ @sha256:[0-9a-f]+$ ]]; then
+            echo "contribute: could not resolve the pulled digest of ${IMAGE}; refusing to launch an unpinned image." >&2
+            exit 1
         elif ! VERIFY_OUTPUT="$(gh attestation verify "oci://${VERIFY_REF}" --repo "${SIGNER}" 2>&1)"; then
             echo "${VERIFY_OUTPUT}" >&2
             echo "contribute: build-provenance verification failed for ${VERIFY_REF}; refusing to launch. If Sigstore or the GitHub API is down and you accept the risk, rerun with HIVE_CONTRIBUTE_NO_VERIFY=1 (which also drops GH_TOKEN unless HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 is set)." >&2
