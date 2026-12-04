@@ -65,10 +65,7 @@ Default Flatpaks are now managed via Homebrew Brewfiles, allowing for declarativ
 - **`system-flatpaks.Brewfile`** - Core Flatpaks installed on all Bluefin variants (36 applications including Firefox, Thunderbird, GNOME Circle apps, and utilities).
 - **`system-dx-flatpaks.Brewfile`** - Additional development-focused Flatpaks for DX mode (6 applications including Podman Desktop, Builder, and DevToolbox).
 
-These can be installed using:
-```bash
-ujust install-system-flatpaks
-```
+System Flatpaks are installed via `flatpak preinstall` using declarations in `/usr/share/flatpak/preinstall.d/`.
 
 ### Flatpak Overrides
 

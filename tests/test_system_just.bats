@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
-# Tests for system.just recipes: toggle-testing, toggle-vms,
-# install-system-flatpaks, check-sb-key
+# Tests for system.just recipes: toggle-testing, toggle-vms, check-sb-key
 #
 # Each recipe body is extracted out of the justfile into a standalone bash
 # script, then run against mocked jq/gum/pkexec/bootc/flatpak/brew/just so the
@@ -48,7 +47,6 @@ setup() {
 
     _extract_recipe "toggle-testing" "${WORKDIR}/toggle-testing.sh"
     _extract_recipe "toggle-vms" "${WORKDIR}/toggle-vms.sh"
-    _extract_recipe "install-system-flatpaks" "${WORKDIR}/install-system-flatpaks.sh"
 
     # jq -r '."image-tag"' < file — read the field the recipe asks for.
     _write_mock "jq" <<'MOCK'
@@ -295,35 +293,6 @@ _run_recipe() {
     [ "$status" -eq 0 ]
     ! grep -q "uri_default" "${HOME}/.config/libvirt/libvirt.conf"
     grep -q "keep_me" "${HOME}/.config/libvirt/libvirt.conf"
-}
-
-# --- install-system-flatpaks --------------------------------------------
-
-@test "install-system-flatpaks: confirm=0 skips the prompt and installs" {
-    _run_recipe "install-system-flatpaks.sh" confirm=0
-    [ "$status" -eq 0 ]
-    ! grep -q "gum confirm" "${COMMAND_LOG}"
-    grep -q "brew bundle --file=/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile" "${COMMAND_LOG}"
-}
-
-@test "install-system-flatpaks: confirm=1 prompts before installing" {
-    _run_recipe "install-system-flatpaks.sh" confirm=1
-    [ "$status" -eq 0 ]
-    grep -q "gum confirm Install system flatpaks?" "${COMMAND_LOG}"
-    grep -q "brew bundle" "${COMMAND_LOG}"
-}
-
-@test "install-system-flatpaks: declining the prompt installs nothing" {
-    _run_recipe "install-system-flatpaks.sh" confirm=1 MOCK_CONFIRM=1
-    [ "$status" -eq 0 ]
-    ! grep -q "brew bundle" "${COMMAND_LOG}"
-}
-
-@test "install-system-flatpaks: TARGET_FLATPAK_FILE overrides the Brewfile" {
-    _run_recipe "install-system-flatpaks.sh" confirm=0 \
-        TARGET_FLATPAK_FILE="${WORKDIR}/custom.Brewfile"
-    [ "$status" -eq 0 ]
-    grep -q "brew bundle --file=${WORKDIR}/custom.Brewfile" "${COMMAND_LOG}"
 }
 
 # --- check-sb-key --------------------------------------------------------

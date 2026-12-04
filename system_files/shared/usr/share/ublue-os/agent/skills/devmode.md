@@ -172,12 +172,6 @@ The wizard still runs normally — it does NOT rebase automatically.
 
 ---
 
-## `install-system-flatpaks` fix
-
-The old `image-flavor =~ dx` gate was removed. That gate was dead once the -dx image retired — it would silently skip all dev flatpaks forever. The recipe now installs `system-flatpaks.Brewfile` only (no dx split).
-
----
-
 ## Known caveats
 
 - **Docker daemon**: `brew install docker` provides the Docker CLI (a real `docker` binary). The base image deliberately excludes `podman-docker` and does not ship `moby-engine`/`dockerd`, so there is no Docker daemon or wrapper on the host. Anything requiring a real Docker daemon must run inside a Lima guest VM (see next item) or be layered explicitly. Verify the actual `dockerd` story for any consumer that needs one before recommending the CLI alone.

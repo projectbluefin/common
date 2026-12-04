@@ -298,20 +298,6 @@ assert idx_inc < idx_first_host < idx_host_star
     grep -q 'limactl shell ubuntu true' "${COMMAND_LOG}"
 }
 
-@test "native install-system-flatpaks: confirmation is required by default" {
-    _run_recipe "${SYSTEM_JUST}" install-system-flatpaks
-    [ "${status}" -eq 0 ]
-    grep -q '^gum confirm Install system flatpaks?' "${COMMAND_LOG}"
-    run ! grep -q '^brew ' "${COMMAND_LOG}"
-}
-
-@test "native install-system-flatpaks: explicit noninteractive mode bundles flatpaks" {
-    _run_recipe "${SYSTEM_JUST}" install-system-flatpaks 0
-    [ "${status}" -eq 0 ]
-    grep -qFx 'brew bundle --file=/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile' "${COMMAND_LOG}"
-    run ! grep -q '^gum confirm ' "${COMMAND_LOG}"
-}
-
 @test "native powerwash: declining first confirmation cancels reset" {
     _run_recipe "${SHARED_JUST}" powerwash
     [ "${status}" -eq 0 ]
