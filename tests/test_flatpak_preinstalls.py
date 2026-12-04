@@ -95,8 +95,8 @@ def test_preinstall_metadata():
     entries = _preinstalls()
     for app_id, (_, section) in entries.items():
         assert (
-            section.get("CollectionID") == "org.flathub.Stable"
-        ), f"{app_id}: CollectionID must be org.flathub.Stable"
+            "CollectionID" not in section
+        ), f"{app_id}: omit CollectionID (flathub remote has no collection-id at first boot)"
         if app_id in EXPECTED_RUNTIMES:
             assert section.get("Branch") == "3.22", f"{app_id}: runtime Branch must be 3.22"
             assert (

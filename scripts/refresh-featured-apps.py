@@ -492,7 +492,8 @@ def main(argv=None, fetch=http_get, added_dates=flatpark_added_dates, now=None):
             "blocklist": blocklist,
             "flatpark_filter": set(),
             "other_sections": other_sections,
-            "preinstalled": preinstalled_flatpaks(PREINSTALL_DIR),
+            "preinstalled": preinstalled_flatpaks(PREINSTALL_DIR)
+            | brewfile_flatpaks(HOMEBREW / "system-dx-flatpaks.Brewfile"),
             "full_desktop": brewfile_flatpaks(FULL_DESKTOP),
         }
 

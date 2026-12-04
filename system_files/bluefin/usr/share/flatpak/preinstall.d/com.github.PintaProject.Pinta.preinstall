@@ -1,4 +1,3 @@
 [Flatpak Preinstall com.github.PintaProject.Pinta]
 Branch=stable
 IsRuntime=false
-CollectionID=org.flathub.Stable
