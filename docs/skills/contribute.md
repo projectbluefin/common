@@ -64,9 +64,11 @@ across bluefin, bluefin-lts, aurora, and dakota (all consumers of
   `HIVE_CONTRIBUTE_NO_VERIFY=1` and `HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1`
   are set.
 - **Image provenance verified before launch.** The recipe pulls the image,
-  runs `gh attestation verify oci://<pulled digest> --repo projectbluefin/contribute`,
-  and launches with `--pull=never`. A failed check refuses to launch; a host
-  without `gh` or a non-`ghcr.io/projectbluefin/*` image warns and launches
+  resolves its local digest (`<repo>@sha256:...`), runs
+  `gh attestation verify oci://<pulled digest> --repo projectbluefin/contribute`,
+  and launches that verified digest ref (rather than the mutable tag) with
+  `--pull=never`. A failed check or an unresolvable digest refuses to launch; a
+  host without `gh` or a non-`ghcr.io/projectbluefin/*` image warns and launches
   unverified without forwarding `GH_TOKEN`. `HIVE_CONTRIBUTE_NO_VERIFY=1` skips
   the check (outage escape hatch) and also drops `GH_TOKEN` unless
   `HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1` is also set.
