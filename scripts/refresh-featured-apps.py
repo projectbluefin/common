@@ -17,6 +17,7 @@ Usage: refresh-featured-apps.py [--report PATH] [--dry-run]
 """
 import argparse
 import bisect
+import configparser
 import http.client
 import json
 import math
@@ -39,7 +40,7 @@ CURATED = ROOT / "system_files/bluefin/etc/bazaar/curated.yaml"
 BLOCKLIST = ROOT / "system_files/bluefin/etc/bazaar/blocklist.yaml"
 FLATPARK_FILTER = ROOT / "system_files/shared/usr/share/flatpak/flatpark.filter"
 HOMEBREW = ROOT / "system_files/bluefin/usr/share/ublue-os/homebrew"
-PREINSTALLED = [HOMEBREW / "system-flatpaks.Brewfile", HOMEBREW / "system-dx-flatpaks.Brewfile"]
+PREINSTALL_DIR = ROOT / "system_files/bluefin/usr/share/flatpak/preinstall.d"
 FULL_DESKTOP = HOMEBREW / "full-desktop.Brewfile"
 PR_TEMPLATE = ROOT / ".github/pull_request_template.md"
 
@@ -442,6 +443,20 @@ def brewfile_flatpaks(path):
     return set(re.findall(r'^flatpak "([^"]+)"', path.read_text(encoding="utf-8"), re.M))
 
 
+def preinstalled_flatpaks(preinstall_dir):
+    """Return app/runtime IDs enabled in flatpak preinstall.d/*.preinstall."""
+    ids = set()
+    for path in sorted(preinstall_dir.glob("*.preinstall")):
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.read(path, encoding="utf-8")
+        for section in cp.sections():
+            if not section.startswith("Flatpak Preinstall "):
+                continue
+            if cp[section].getboolean("Install", fallback=True):
+                ids.add(section.removeprefix("Flatpak Preinstall ").strip())
+    return ids
+
+
 def check_pins(pins, flathub_ids, flatpark_listed, blocklist):
     for p in pins:
         if p not in flathub_ids and p not in flatpark_listed:
@@ -477,7 +492,7 @@ def main(argv=None, fetch=http_get, added_dates=flatpark_added_dates, now=None):
             "blocklist": blocklist,
             "flatpark_filter": set(),
             "other_sections": other_sections,
-            "preinstalled": set().union(*map(brewfile_flatpaks, PREINSTALLED)),
+            "preinstalled": preinstalled_flatpaks(PREINSTALL_DIR),
             "full_desktop": brewfile_flatpaks(FULL_DESKTOP),
         }
 

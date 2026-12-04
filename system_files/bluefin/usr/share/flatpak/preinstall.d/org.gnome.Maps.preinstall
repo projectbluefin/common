@@ -1,0 +1,4 @@
+[Flatpak Preinstall org.gnome.Maps]
+Branch=stable
+IsRuntime=false
+CollectionID=org.flathub.Stable

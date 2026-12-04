@@ -1,3 +1,5 @@
+# DEPRECATED: System Flatpaks are now declared in /usr/share/flatpak/preinstall.d/
+# (flatpak-preinstall(1)). Kept temporarily for downstream consumers during migration.
 # Default system-wide flatpaks for Bluefin
 flatpak "be.alexandervanhee.gradia"
 flatpak "com.github.PintaProject.Pinta"

@@ -1,0 +1,4 @@
+[Flatpak Preinstall io.github.flattool.Ignition]
+Branch=stable
+IsRuntime=false
+CollectionID=org.flathub.Stable
