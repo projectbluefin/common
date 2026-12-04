@@ -23,12 +23,12 @@ env:
   BASE_IMAGE: ghcr.io/projectbluefin/dakota:testing
   IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
   # testsuite picks the scenario set from this name alone. It must contain
-  # "dakota" (testsuite#1333: runs Dakota scenarios) and end with "-common"
-  # (testsuite#1405: is_composed_common_image() skips the uupd scenarios that
-  # Common's overlay intentionally replaces). Dropping "-common" fails both
-  # uupd scenarios on every composed run (#1750). Keep it in step with
-  # e2e.yml.
-  IMAGE_NAME: dakota-common
+  # "dakota" (testsuite#1333: runs Dakota scenarios) and be a name that
+  # is_composed_common_image() accepts: "dakota-e2e" (current), "common" or
+  # anything ending in "-common" (testsuite#1405, v1). That makes
+  # @skip_common_composed skip the uupd scenarios that Common's overlay
+  # intentionally replaces (#1750). Do not use "bluefin", "bazzite" or "utah".
+  IMAGE_NAME: dakota-e2e
 
 permissions: {}
 

@@ -15,5 +15,8 @@ def test_image_name_is_dakota():
     assert "dakota" in _image_name()
 
 
-def test_image_name_marks_composed_common():
-    assert _image_name().endswith("-common")
+def test_image_name_is_recognised_as_composed_common():
+    # Mirrors testsuite v1 is_composed_common_image(): "common", "dakota-e2e"
+    # or a "-common" suffix.
+    name = _image_name()
+    assert name in ("common", "dakota-e2e") or name.endswith("-common")

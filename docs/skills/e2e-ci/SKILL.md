@@ -193,8 +193,9 @@ column against `main` before assuming this repo shipped the bad bytes.
 
 ## Composed image naming contract
 
-`IMAGE_NAME` in `.github/workflows/pr-e2e.yml` must contain `dakota` and end
-with `-common` (currently `dakota-common`). The testsuite derives its scenario
-set from the name alone: `dakota` selects Dakota scenarios and a `-common`
-suffix makes `@skip_common_composed` skip the uupd scenarios that Common's
-overlay replaces. `tests/test_pr_e2e_image_name.py` enforces this.
+`IMAGE_NAME` in `.github/workflows/pr-e2e.yml` must contain `dakota` and be a
+name testsuite's `is_composed_common_image()` (`tests/shared/image_family.py`,
+v1) accepts: exactly `dakota-e2e` (current), `common`, or any name ending in
+`-common`. The testsuite derives its scenario set from the name alone, and a
+recognised composed name makes `@skip_common_composed` skip the uupd scenarios
+that Common's overlay replaces. `tests/test_pr_e2e_image_name.py` enforces this.
