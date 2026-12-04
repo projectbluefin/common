@@ -49,18 +49,22 @@ contribute:
     fi
 
     # Provenance: verify the build-provenance attestation of the exact digest
-    # pulled before running it with --pull=never. Only ghcr.io/projectbluefin/*
-    # refs can be verified; a host with gh fails closed on verification failure.
-    # Whenever provenance is not verified (missing gh, non-projectbluefin image,
-    # or HIVE_CONTRIBUTE_NO_VERIFY=1), GH_TOKEN is NOT forwarded into the
-    # container unless both HIVE_CONTRIBUTE_NO_VERIFY=1 and
-    # HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 are set.
+    # pulled, then launch that same digest-pinned ref with --pull=never so a
+    # concurrent local retag or pull cannot swap the image between check and
+    # run. Only ghcr.io/projectbluefin/* refs can be verified; a host with gh
+    # fails closed on verification failure. Whenever provenance is not verified
+    # (missing gh, non-projectbluefin image, or HIVE_CONTRIBUTE_NO_VERIFY=1),
+    # GH_TOKEN is NOT forwarded into the container unless both
+    # HIVE_CONTRIBUTE_NO_VERIFY=1 and HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1
+    # are set.
     podman pull --quiet "${IMAGE}" >/dev/null
     VERIFY_REF="${IMAGE}"
     DIGEST="$(podman image inspect --format '{{{{.Digest}}' "${IMAGE}" 2>/dev/null || true)"
-    if [[ "${DIGEST}" == sha256:* ]]; then
+    if [[ "${DIGEST}" =~ ^sha256:[0-9a-f]+$ ]]; then
         REPO="${IMAGE%%@*}"
-        REPO="${REPO%:*}"
+        if [[ "${REPO##*/}" == *:* ]]; then
+            REPO="${REPO%:*}"
+        fi
         VERIFY_REF="${REPO}@${DIGEST}"
     fi
     PROVENANCE_VERIFIED=0
@@ -72,6 +76,9 @@ contribute:
             echo "contribute: HIVE_CONTRIBUTE_NO_VERIFY=1: launching ${VERIFY_REF} WITHOUT provenance verification." >&2
         elif ! command -v gh &>/dev/null; then
             echo "contribute: gh is unavailable; launching ${VERIFY_REF} WITHOUT provenance verification. Install gh (brew install gh) to verify provenance." >&2
+        elif [[ ! "${VERIFY_REF}" =~ @sha256:[0-9a-f]+$ ]]; then
+            echo "contribute: could not resolve the pulled digest of ${IMAGE}; refusing to launch an unpinned image." >&2
+            exit 1
         elif ! VERIFY_OUTPUT="$(gh attestation verify "oci://${VERIFY_REF}" --repo "${SIGNER}" 2>&1)"; then
             echo "${VERIFY_OUTPUT}" >&2
             echo "contribute: build-provenance verification failed for ${VERIFY_REF}; refusing to launch. If Sigstore or the GitHub API is down and you accept the risk, rerun with HIVE_CONTRIBUTE_NO_VERIFY=1 (which also drops GH_TOKEN unless HIVE_CONTRIBUTE_ALLOW_UNVERIFIED_TOKEN=1 is set)." >&2
@@ -117,7 +124,7 @@ contribute:
         fi
     fi
 
-    ARGS+=("${IMAGE}")
+    ARGS+=("${VERIFY_REF}")
 
     echo "contribute: hive ${HUB}"
     exec "${ARGS[@]}"

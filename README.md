@@ -62,7 +62,7 @@ Bluefin-common provides a comprehensive Flatpak customization system with multip
 
 Default Flatpaks are now managed via Homebrew Brewfiles, allowing for declarative system-wide installation:
 
-- **`system-flatpaks.Brewfile`** - Core Flatpaks installed on all Bluefin variants (36 applications including Firefox, Thunderbird, GNOME Circle apps, and utilities).
+- **`system-flatpaks.Brewfile`** - Core Flatpaks installed on all Bluefin variants, including Firefox, GNOME Circle apps, and utilities.
 
 System Flatpaks are installed via `flatpak preinstall` using declarations in `/usr/share/flatpak/preinstall.d/`.
 

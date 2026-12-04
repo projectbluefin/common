@@ -21,15 +21,15 @@ rows:
     appids:
       list:
       - com.blackmagic.Resolve
-      - io.github.phase1geo.minder
+      - app.rufin.rufin
       - com.anthropic.ClaudeDesktop
-      - org.eurooffice.desktopeditors
+      - com.metrolist.desktop
       - com.openai.ChatGPT
-      - io.github.screwys.Rufin
+      - me.proton.Lumo
       - co.anysphere.cursor
-      - org.quadrahq.Quadra
+      - ch.threema.threema-desktop
       - com.epicgames.eglv2
-      - de.schmidhuberj.DieBahn
+      - org.quadrahq.Quadra
       - ai.storyteller.wordcraft
       - com.rustdesk.RustDesk
 - banner:

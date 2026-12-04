@@ -190,3 +190,12 @@ column against `main` before assuming this repo shipped the bad bytes.
 |---|---|
 | [`references/promotion-patterns.md`](references/promotion-patterns.md) | `promote-to-testing` job pattern, TOCTOU guard, cosign verify anchoring, and cosign install on GHA runners. |
 | [`references/never-stall-design.md`](references/never-stall-design.md) | Promotion gate never-stall design: E2E on testing branch, feedback trigger, jq selector, and bluefin bootstrap. |
+
+## Composed image naming contract
+
+`IMAGE_NAME` in `.github/workflows/pr-e2e.yml` must contain `dakota` and be a
+name testsuite's `is_composed_common_image()` (`tests/shared/image_family.py`,
+v1) accepts: exactly `dakota-e2e` (current), `common`, or any name ending in
+`-common`. The testsuite derives its scenario set from the name alone, and a
+recognised composed name makes `@skip_common_composed` skip the uupd scenarios
+that Common's overlay replaces. `tests/test_pr_e2e_image_name.py` enforces this.
