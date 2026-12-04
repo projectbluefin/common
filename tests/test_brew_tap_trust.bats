@@ -2,8 +2,8 @@
 # Regression tests for issue #814 — `brew tap --trust` is invalid syntax.
 #
 # `--trust` has never been a valid flag on `brew tap`. Homebrew 6.0+ rejects
-# the unknown flag and exits non-zero before tapping anything, which breaks
-# `ujust devmode` and the cask installers. Trust is a separate command:
+# the unknown flag and exits non-zero before tapping anything. Trust is a
+# separate command:
 #
 #     brew tap   <owner>/<tap>
 #     brew trust <owner>/<tap>
@@ -13,8 +13,6 @@
 # Run: bats tests/test_brew_tap_trust.bats
 
 REPO_ROOT="$BATS_TEST_DIRNAME/.."
-APPS_JUST="${REPO_ROOT}/system_files/shared/usr/share/ublue-os/just/apps.just"
-SYSTEM_JUST="${REPO_ROOT}/system_files/bluefin/usr/share/ublue-os/just/system.just"
 BAZAAR_HOOKS="${REPO_ROOT}/system_files/bluefin/etc/bazaar/hooks.py"
 
 WORKDIR=""

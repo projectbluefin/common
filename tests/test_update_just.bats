@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for update.just and toggle-updates recipes
+# Tests for the update.just update recipe
 
 bats_require_minimum_version 1.5.0
 
@@ -8,7 +8,6 @@ WORKDIR=""
 MOCKDIR=""
 COMMAND_LOG=""
 UPDATE_SCRIPT=""
-TOGGLE_SCRIPT=""
 
 _extract_script() {
     local recipe="$1" out_file="$2"
@@ -39,9 +38,7 @@ setup() {
     : > "${COMMAND_LOG}"
 
     UPDATE_SCRIPT="${WORKDIR}/update.sh"
-    TOGGLE_SCRIPT="${WORKDIR}/toggle-updates.sh"
     _extract_script "update" "${UPDATE_SCRIPT}"
-    _extract_script "toggle-updates" "${TOGGLE_SCRIPT}"
     python - <<'PY2' "${UPDATE_SCRIPT}"
 from pathlib import Path
 import sys
@@ -50,7 +47,7 @@ text = p.read_text()
 text = text.replace("/home/linuxbrew/.linuxbrew/bin/brew", "${MOCK_BREW_BIN:-/home/linuxbrew/.linuxbrew/bin/brew}")
 p.write_text(text)
 PY2
-    chmod +x "${UPDATE_SCRIPT}" "${TOGGLE_SCRIPT}"
+    chmod +x "${UPDATE_SCRIPT}"
 
     _write_mock "systemctl" <<'MOCK'
 #!/bin/bash
