@@ -6,9 +6,9 @@
 # re-roots /etc/bazaar into the test's temp dir, so the install steps are
 # asserted on real files without touching the host.
 #
-# The `source` parameter is fed in through the environment. Extraction bypasses
-# just's own interpolation, so these tests cover what the recipe does with a
-# checkout path, not how just passes the parameter in.
+# Most tests feed the `source` parameter in through the environment, which
+# bypasses just. The last two tests run the recipe through real just, because
+# how just passes the parameter in is what broke this recipe (#1476).
 
 bats_require_minimum_version 1.5.0
 
@@ -169,4 +169,25 @@ run_preview() {
     [ "$status" -eq 0 ]
     grep -qx "systemctl --user restart bazaar.service" "${COMMAND_LOG}"
     grep -qx "systemctl --user start bazaar.service" "${COMMAND_LOG}"
+}
+
+@test "bazaar-preview: just passes the checkout path argument to the recipe" {
+    command -v just >/dev/null 2>&1 || skip "just is not installed in this environment"
+    run just --justfile "${SYSTEM_JUST}" bazaar-preview "${CHECKOUT}"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Bazaar preview updated and launched in background."* ]]
+    for f in bazaar.yaml curated.yaml blocklist.yaml; do
+        cmp "${CHECKOUT}/system_files/bluefin/etc/bazaar/${f}" "${FAKE_ROOT}/etc/bazaar/${f}"
+    done
+}
+
+@test "bazaar-preview: with no argument just uses the directory it was run from" {
+    command -v just >/dev/null 2>&1 || skip "just is not installed in this environment"
+    cd "${CHECKOUT}"
+    run just --justfile "${SYSTEM_JUST}" bazaar-preview
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Bazaar preview updated and launched in background."* ]]
+    for f in bazaar.yaml curated.yaml blocklist.yaml; do
+        cmp "${CHECKOUT}/system_files/bluefin/etc/bazaar/${f}" "${FAKE_ROOT}/etc/bazaar/${f}"
+    done
 }

@@ -70,7 +70,7 @@ toggle-vms:
 # Preview Bazaar curated config from a local common checkout
 # Usage: ujust bazaar-preview /path/to/common
 [group('System')]
-bazaar-preview source="{{ invocation_directory() }}":
+bazaar-preview $source=invocation_directory():
     #!/usr/bin/env bash
     set -euo pipefail
     SRC_DIR="${source}"

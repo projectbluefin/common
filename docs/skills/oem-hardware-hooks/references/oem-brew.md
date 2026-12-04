@@ -7,9 +7,10 @@ Part of [oem-hardware-hooks](../SKILL.md) — OEM brew hook data-driven pattern;
 ## OEM brew hook — data-driven pattern
 
 `20-oem-brew.sh` is a single generic hook. It detects the vendor, looks up
-`/usr/share/ublue-os/oem/<Vendor>/`, installs packages, and sets the logo.
-The logo in the top-left menu reflects that HWE brew packages are installed
-and active — a plain `u` means stock, a vendor logo means the OEM stack is running.
+`/usr/share/ublue-os/oem/<Vendor>/`, applies per-user OEM settings (logo,
+WirePlumber drop-in), then installs packages. Per-user settings run before
+`brew bundle` so a user who cannot write the shared Homebrew prefix still gets
+them; the vendor logo therefore marks detected OEM hardware, not a completed install.
 
 ### Adding a new OEM
 
@@ -41,7 +42,21 @@ must re-run the hook to pick up a new payload.
 | Vendor | Packages | Logo |
 |---|---|---|
 | `Framework` | `framework-tool`, `framework-wallpapers` | `framework-logo-symbolic` |
-| `ASUS` | `asusctl-linux`, `rog-control-center-linux` | `asus-rog-symbolic` |
+| `ASUS` | _(none — install interactively via Homebrew)_ | `asus-rog-symbolic` |
+
+Note: `ASUS` matching is gated on portable/laptop/handheld `chassis_type` values
+(`8`, `9`, `10`, `11`, `14`, `30`, `31`, `32`) so ASUS desktop motherboards do
+not trigger laptop setup. `asusctl-linux` is excluded from `packages.Brewfile`
+because its postflight uses `sudo`, which cannot authenticate inside
+`ublue-user-setup.service`; `rog-control-center-linux` requires that daemon, so
+users install both interactively via Homebrew.
+
+Because earlier hook versions set the ROG logo before the Brewfile failed, the
+desktop branch also reads `menuicon-setting` and, while it still equals
+`asus-rog-symbolic`, resets that one key so the distro default icon comes back.
+The check runs once per user, recorded under its own `oem-asus-logo-reset user 1`
+stamp, so a ROG logo the user picks later is kept; any other icon value is left
+untouched.
 
 ### Version stamp
 
@@ -113,10 +128,10 @@ If an OEM payload only applies to one model within a vendor family, gate the cop
 on DMI `product_name` as well as vendor. `Framework` alone is too broad — it would
 also match Framework laptops.
 
-If the OEM payload is a user-level config file that should survive failed setup
-retries, run its copy step **after** the versioned work block and make it
-idempotent (`install -d` + `install`). That way existing stamped systems still get
-the file and repeated logins safely refresh it.
+If the OEM payload is a user-level config file, run its copy step **outside and
+before** the versioned work block and make it idempotent (`install -d` +
+`install`). That way a failing `brew bundle` cannot skip it, existing stamped
+systems still get the file, and repeated logins safely refresh it.
 
 ## Sources
 

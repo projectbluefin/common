@@ -45,9 +45,16 @@ printf 'systemctl %s\n' "$*" >> "${WORKDIR}/systemctl.log"
 SYSTEMCTL_MOCK
     chmod +x "${WORKDIR}/bin/systemctl"
 
+    # dconf mock keeps a single key value so read/reset behave like the real
+    # command: write stores the last argument, reset drops the override.
     cat > "${WORKDIR}/bin/dconf" << 'DCONF_MOCK'
 #!/usr/bin/env bash
 printf 'dconf %s\n' "$*" >> "${WORKDIR}/dconf.log"
+case "$1" in
+    read) cat "${WORKDIR}/dconf-value" 2>/dev/null || true ;;
+    write) printf '%s\n' "$3" > "${WORKDIR}/dconf-value" ;;
+    reset) rm -f "${WORKDIR}/dconf-value" ;;
+esac
 DCONF_MOCK
     chmod +x "${WORKDIR}/bin/dconf"
 
@@ -69,6 +76,7 @@ _patched_script() {
         -e "s|BREW_BIN=\"/home/linuxbrew/.linuxbrew/bin/brew\"|BREW_BIN=\"${WORKDIR}/bin/brew\"|" \
         -e "s|OEM_DIR=\"/usr/share/ublue-os/oem\"|OEM_DIR=\"${WORKDIR}/oem\"|" \
         -e "s|/sys/devices/virtual/dmi/id/chassis_vendor|${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor|g" \
+        -e "s|/sys/devices/virtual/dmi/id/chassis_type|${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type|g" \
         -e "s|/sys/devices/virtual/dmi/id/sys_vendor|${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor|g" \
         -e "s|/sys/devices/virtual/dmi/id/product_name|${WORKDIR}/sys/devices/virtual/dmi/id/product_name|g" \
         "${OEM_BREW_HOOK}" > "${patched_script}"
@@ -103,6 +111,7 @@ _assert_brew_bundle() {
 
 @test "oem-brew: ASUS sys vendor selects ASUS Brewfile for ASUSTeK" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
@@ -111,10 +120,88 @@ _assert_brew_bundle() {
 
 @test "oem-brew: ASUS sys vendor accepts the short ASUS form" {
     printf '%s\n' "ASUS Computer Inc." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
     _assert_brew_bundle ASUS
+}
+
+@test "oem-brew: ASUS desktop motherboard (chassis_type 3) exits without running OEM setup" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "asus-rog-symbolic" > "${WORKDIR}/oem/ASUS/logo"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/systemctl.log" ]
+    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
+}
+
+@test "oem-brew: ASUS desktop resets a stale ROG menu logo left by the old hook" {
+    # projectbluefin/common#1776 — the pre-gating hook wrote asus-rog-symbolic
+    # before the Brewfile failed, so desktop motherboards can still carry the
+    # laptop logo with no later login clearing it.
+    printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    local key="/org/gnome/shell/extensions/custom-command-list/menuicon-setting"
+    [ "$(cat "${WORKDIR}/dconf.log")" = "$(printf 'dconf read %s\ndconf reset %s' "${key}" "${key}")" ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/dconf-value" ]
+}
+
+@test "oem-brew: ASUS desktop keeps a ROG logo the user picks after the reset" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/dconf-value" ]
+
+    # The user deliberately picks the ROG icon afterwards; the one-time reset
+    # must not clear it on the next login.
+    printf '%s\n' "'asus-rog-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf-value")" = "'asus-rog-symbolic'" ]
+}
+
+@test "oem-brew: ASUS desktop leaves a non-ROG menu logo alone" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+    printf '%s\n' "'ublue-logo-symbolic'" > "${WORKDIR}/dconf-value"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
+    [ "$(cat "${WORKDIR}/dconf-value")" = "'ublue-logo-symbolic'" ]
+}
+
+@test "oem-brew: ASUS desktop with no menu logo override runs no dconf change" {
+    printf '%s\n' "ASUS" > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "3" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/dconf.log")" = "dconf read /org/gnome/shell/extensions/custom-command-list/menuicon-setting" ]
+}
+
+@test "oem-brew: ASUS with missing chassis_type exits without running OEM setup" {
+    printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    rm -f "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
+
+    run bash "$(_patched_script)"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/brew.log" ]
+    [ ! -e "${WORKDIR}/systemctl.log" ]
+    ! grep -q '^dconf write ' "${WORKDIR}/dconf.log"
 }
 
 @test "oem-brew: vendor text in sys_vendor does not spoof Framework detection" {
@@ -127,6 +214,7 @@ _assert_brew_bundle() {
 
 @test "oem-brew: vendor text in chassis_vendor does not spoof ASUS detection" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
@@ -142,13 +230,14 @@ _assert_brew_bundle() {
     [[ "${output}" == *"oem-brew: brew not found, will retry on next login"* ]]
 }
 
-@test "oem-brew: ASUS enables asusd-user.service with exact arguments" {
+@test "oem-brew: ASUS does not enable the removed asusd-user.service" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
-    grep -Fx -- 'systemctl --user daemon-reload' "${WORKDIR}/systemctl.log"
-    grep -Fx -- 'systemctl --user enable --now asusd-user.service' "${WORKDIR}/systemctl.log"
+    _assert_brew_bundle ASUS
+    [ ! -e "${WORKDIR}/systemctl.log" ]
 }
 
 @test "oem-brew: Framework does not enable the ASUS user service" {
@@ -161,12 +250,14 @@ _assert_brew_bundle() {
 
 @test "oem-brew: logo writes the exact dconf command arguments" {
     printf '%s\n' "ASUSTeK COMPUTER INC." > "${WORKDIR}/sys/devices/virtual/dmi/id/sys_vendor"
+    printf '%s\n' "10" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_type"
     printf '%s\n' "asus-rog-symbolic" > "${WORKDIR}/oem/ASUS/logo"
 
     run bash "$(_patched_script)"
     [ "${status}" -eq 0 ]
     grep -Fx -- "dconf write /org/gnome/shell/extensions/custom-command-list/menuicon-setting 'asus-rog-symbolic'" \
         "${WORKDIR}/dconf.log"
+    ! grep -q '^dconf reset ' "${WORKDIR}/dconf.log"
 }
 
 @test "oem-brew: Framework Desktop installs its exact WirePlumber payload" {
@@ -215,13 +306,13 @@ _assert_brew_bundle() {
     run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/framework_tool"' "${FRAMEWORK_BREWFILE}"
 }
 
-@test "oem-brew: shipped ASUS Brewfile references upstream cask tokens" {
-    # Sibling guard to the Framework check above: keep the OEM Brewfile
-    # cask names aligned with what the tap actually publishes, so a typo
-    # cannot regress ASUS first-boot the same way.
+@test "oem-brew: shipped ASUS Brewfile excludes sudo-requiring and daemon-dependent casks" {
+    # Sibling guard to the Framework check above: ensure casks that require sudo
+    # (asusctl-linux) or depend on its root daemon (rog-control-center-linux)
+    # are not installed unattended by ublue-user-setup.service (no TTY for sudo).
     grep -qFx 'tap "ublue-os/tap", trusted: true' "${ASUS_BREWFILE}"
-    grep -qFx 'cask "ublue-os/tap/asusctl-linux"' "${ASUS_BREWFILE}"
-    grep -qFx 'cask "ublue-os/tap/rog-control-center-linux"' "${ASUS_BREWFILE}"
+    run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/asusctl-linux"' "${ASUS_BREWFILE}"
+    run ! grep -Eq 'cask[[:space:]]+"ublue-os/tap/rog-control-center-linux"' "${ASUS_BREWFILE}"
 }
 
 @test "oem-brew: Framework links wallpapers for secondary users when cask already installed" {
@@ -288,6 +379,9 @@ EOF
 
 @test "oem-brew: Framework links wallpapers even when brew bundle fails for a secondary user" {
     printf '%s\n' "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    printf '%s\n' "Framework Desktop" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf '%s\n' "framework-logo-symbolic" > "${WORKDIR}/oem/Framework/logo"
+    printf '%s\n' '# wireplumber config' > "${WORKDIR}/oem/Framework/51-framework-desktop.conf"
     local caskroom="${WORKDIR}/Caskroom/framework-wallpapers/2025-12-14"
     mkdir -p "${caskroom}/images" "${caskroom}/gnome-background-properties"
     touch "${caskroom}/images/framework-day.svg"
@@ -327,4 +421,9 @@ BREW_MOCK_FAIL
     [ -L "${HOME}/.local/share/backgrounds/framework/framework-day.svg" ]
     [ -f "${HOME}/.local/share/gnome-background-properties/framework.xml" ]
     grep -q "${HOME}/.local/share/backgrounds/framework/framework-day.svg" "${HOME}/.local/share/gnome-background-properties/framework.xml"
+    grep -Fx -- "dconf write /org/gnome/shell/extensions/custom-command-list/menuicon-setting 'framework-logo-symbolic'" \
+        "${WORKDIR}/dconf.log"
+    local wp_conf="${HOME}/.config/wireplumber/wireplumber.conf.d/51-framework-desktop.conf"
+    [ -f "${wp_conf}" ]
+    cmp -s "${WORKDIR}/oem/Framework/51-framework-desktop.conf" "${wp_conf}"
 }
