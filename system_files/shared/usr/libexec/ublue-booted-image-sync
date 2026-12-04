@@ -1,0 +1,86 @@
+#!/usr/bin/bash
+# Record the booted bootc image where unprivileged consumers can read it.
+# `bootc status` requires root on bootc >= 1.14 (get_host() ->
+# prepare_for_write()), and the baked image-info.json tag is always the
+# compose-time tag because promotion retags the same digest. The booted
+# ref cannot change within a boot, so one write per boot is always accurate.
+#
+# Always writes under /run so nothing outlives the boot:
+#   /run/ublue-os/booted-image     the raw booted ref (ublue-booted-image
+#                                  and projectbluefin-countme fall back to it)
+#
+# When an edition opts in by shipping the bind-mount marker file
+# (/usr/lib/ublue-os/bind-mount-image-info), also writes:
+#   /run/ublue-os/image-info.json  the baked image-info.json with the real
+#                                  tag and ref, bind-mounted over
+#                                  /usr/share/ublue-os/image-info.json so
+#                                  ujust, uwelcome and report tools read the
+#                                  truth unchanged. Editions that do not ship
+#                                  the marker keep their baked file untouched.
+set -euo pipefail
+
+IMAGE_INFO_FILE="${IMAGE_INFO_FILE:-/usr/share/ublue-os/image-info.json}"
+STATE_DIR="${UBLUE_BOOTED_IMAGE_STATE_DIR:-/run/ublue-os}"
+BIND_MOUNT_MARKER="${UBLUE_IMAGE_INFO_BIND_MOUNT_MARKER:-/usr/lib/ublue-os/bind-mount-image-info}"
+
+main() {
+    local status ref transport signature tmp repo name tag prefix
+
+    status="$(bootc status --json)"
+    ref="$(jq -r '.status.booted.image.image.image // empty' <<<"${status}")"
+    if [[ -z "${ref}" ]]; then
+        echo "no booted bootc image found; leaving no state files" >&2
+        return 0
+    fi
+    transport="$(jq -r '.status.booted.image.image.transport // "registry"' <<<"${status}")"
+    signature="$(jq -r '.status.booted.image.image.signature // "insecure" | if type == "object" then (keys[0]) else . end' <<<"${status}")"
+
+    install -d -m 0755 "${STATE_DIR}"
+    tmp="$(mktemp "${STATE_DIR}/booted-image.XXXXXX")"
+    printf '%s\n' "${ref}" > "${tmp}"
+    chmod 0644 "${tmp}"
+    mv -f "${tmp}" "${STATE_DIR}/booted-image"
+
+    [[ -f "${BIND_MOUNT_MARKER}" ]] || return 0
+    [[ -r "${IMAGE_INFO_FILE}" ]] || return 0
+
+    # Split repo and tag on the last ':' of the final path component, so a
+    # registry port (host:5000/repo) is never mistaken for a tag. A digest ref
+    # (repo@sha256:...) carries no tag.
+    repo="${ref%@*}"
+    name="${repo##*/}"
+    if [[ "${repo}" != "${ref}" ]]; then
+        tag=""
+    elif [[ "${name}" == *:* ]]; then
+        tag="${name##*:}"
+        repo="${repo%:*}"
+    else
+        tag="latest"
+    fi
+
+    # Keep the transport prefix image-info consumers already expect; uwelcome
+    # strips exactly "ostree-image-signed:docker://".
+    case "${transport}:${signature}" in
+        registry:insecure) prefix="ostree-unverified-registry:" ;;
+        registry:*) prefix="ostree-image-signed:docker://" ;;
+        *) prefix="${transport}:" ;;
+    esac
+
+    tmp="$(mktemp "${STATE_DIR}/image-info.XXXXXX")"
+    if ! jq --arg tag "${tag}" --arg ref "${prefix}${repo}" \
+        '."image-tag" = $tag | ."image-ref" = $ref' "${IMAGE_INFO_FILE}" > "${tmp}"; then
+        rm -f "${tmp}"
+        return 1
+    fi
+    chmod 0644 "${tmp}"
+    mv -f "${tmp}" "${STATE_DIR}/image-info.json"
+
+    # Re-running the service must not stack mounts.
+    if ! mountpoint -q "${IMAGE_INFO_FILE}"; then
+        mount --bind "${STATE_DIR}/image-info.json" "${IMAGE_INFO_FILE}"
+    fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi
