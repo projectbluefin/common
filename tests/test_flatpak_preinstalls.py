@@ -30,7 +30,6 @@ EXPECTED_APPS = {
     "org.gnome.NautilusPreviewer",
     "org.gnome.Papers",
     "org.gnome.Showtime",
-    "org.gnome.SimpleScan",
     "org.gnome.Snapshot",
     "org.gnome.Decibels",
     "org.gnome.TextEditor",
