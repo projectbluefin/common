@@ -1,19 +1,8 @@
 set allow-duplicate-recipes
 set ignore-comments
 
-_default:
-    #!/usr/bin/bash
-    echo "https://docs.projectbluefin.io/administration#community-aliases-and-workarounds"
-    ujust --list --list-heading $'Available commands:\n' --list-prefix $' - '
-
-# Imports
-
-import? "/usr/share/ublue-os/just/apps.just"
-import? "/usr/share/ublue-os/just/changelog.just"
-import? "/usr/share/ublue-os/just/default.just"
-import? "/usr/share/ublue-os/just/shared.just"
-import? "/usr/share/ublue-os/just/system.just"
-import? "/usr/share/ublue-os/just/update.just"
-import? "/usr/share/ublue-os/just/flutter.just"
-import? "/usr/share/ublue-os/just/60-custom.just"
-import? "/usr/share/ublue-os/just/60-report.just"
+# Just resolves duplicate recipes from the shallower import first. Keep the
+# optional distro file before Common so distro recipes override shared ones.
+# This requires just >= 1.56, which preserves the import-depth distinction.
+import? "/usr/share/ublue-os/just/90-distro.just"
+import "/usr/share/ublue-os/just/00-common.just"
