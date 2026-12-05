@@ -50,6 +50,7 @@ test:
     bats tests/test_image_repo.bats
     bats tests/test_booted_image.bats
     bats tests/test_booted_image_sync.bats
+    bats tests/test_gtk3_theme_sync.bats
     bats tests/test_flatpak_appstream_refresh.bats
     bats tests/test_suite_registration.bats
     bats tests/test_shared_just.bats
