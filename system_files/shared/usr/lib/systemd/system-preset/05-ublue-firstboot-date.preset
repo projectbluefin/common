@@ -1,0 +1,3 @@
+# The path unit, not the service: the service must only run once the clock
+# has been synchronized. See the comments in ublue-firstboot-date.path.
+enable ublue-firstboot-date.path
