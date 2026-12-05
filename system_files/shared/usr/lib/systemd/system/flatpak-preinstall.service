@@ -1,10 +1,22 @@
 [Unit]
 Description=Preinstall Flatpaks
-After=network-online.target
-Wants=network-online.target
-ConditionPathExists=/usr/bin/flatpak
 Documentation=man:flatpak-preinstall(1)
+ConditionPathExists=/usr/bin/flatpak
+# Install in the background. A target orders itself After= every unit it Wants
+# unless that unit sets DefaultDependencies=no, so with default dependencies
+# multi-user.target and graphical.target wait for the whole Flathub download
+# on first boot (about 60 s of a 70 s graphical.target on a fresh install).
+# The ordering below is what default dependencies gave this unit, minus the
+# target. Images that install from an OCI remote can wrap ExecStart in
+# dbus-run-session with a drop-in.
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target basic.target network-online.target
+Wants=network-online.target
+Conflicts=shutdown.target
+Before=shutdown.target
 StartLimitIntervalSec=600
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
@@ -15,8 +27,8 @@ ExecStart=/usr/bin/flatpak preinstall -y
 RemainAfterExit=true
 Restart=on-failure
 RestartSec=30
-
-StartLimitBurst=3
+Nice=10
+IOSchedulingClass=idle
 
 [Install]
 WantedBy=multi-user.target
