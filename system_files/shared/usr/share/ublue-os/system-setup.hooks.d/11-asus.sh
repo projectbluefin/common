@@ -19,7 +19,8 @@ case "${CHASSIS_TYPE}" in
     *) exit 0 ;;
 esac
 
-# asusd is installed by `ujust install-asus`, not by the user-setup hook.
+# asusd is installed interactively by the user, not by the user-setup hook:
+#   brew install --cask ublue-os/tap/asusctl-linux ublue-os/tap/rog-control-center-linux
 # On subsequent boots, enable the system service once it exists.
 if ! systemctl list-unit-files asusd.service &>/dev/null; then
     echo "asus-setup: asusd.service not present yet, skipping"
