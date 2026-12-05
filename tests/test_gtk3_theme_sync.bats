@@ -5,7 +5,8 @@ setup() {
     SCRIPT="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/libexec/ublue-gtk3-theme-sync"
     UNIT_FILE="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/lib/systemd/user/ublue-gtk3-theme-sync.service"
     PRESET_FILE="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/lib/systemd/user-preset/02-ublue-gtk3-theme-sync.preset"
-    OVERRIDE_FILE="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/share/glib-2.0/schemas/zz0-bluefin-modifications.gschema.override"
+    OVERRIDE_FILE="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/share/glib-2.0/schemas/zz0-bluefin-gtk3-theme.gschema.override"
+    MODIFICATIONS_FILE="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/share/glib-2.0/schemas/zz0-bluefin-modifications.gschema.override"
     WORKDIR="$(mktemp -d)"
     MOCK_BIN="${WORKDIR}/bin"
     STORE="${WORKDIR}/store"
@@ -75,6 +76,12 @@ run_sync() {
     grep -qx 'enable ublue-gtk3-theme-sync.service' "${PRESET_FILE}"
 }
 
-@test "zz0 override defaults gtk-theme to adw-gtk3" {
+@test "gtk3-theme override defaults gtk-theme to adw-gtk3" {
     grep -qx "gtk-theme='adw-gtk3'" "${OVERRIDE_FILE}"
+}
+
+@test "gtk-theme default stays out of zz0-bluefin-modifications" {
+    # Dakota copies zz0-bluefin-modifications and does not ship adw-gtk3;
+    # the key lives in its own file so Dakota can remove it.
+    ! grep -q '^gtk-theme=' "${MODIFICATIONS_FILE}"
 }

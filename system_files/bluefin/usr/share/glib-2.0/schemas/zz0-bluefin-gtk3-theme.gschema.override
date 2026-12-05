@@ -1,0 +1,7 @@
+# GTK3 apps read gtk-theme, not color-scheme. Default it to adw-gtk3 so
+# /usr/libexec/ublue-gtk3-theme-sync can switch it with the dark style.
+# Kept in its own file so images that do not ship adw-gtk3 (Dakota) can
+# drop it without editing zz0-bluefin-modifications.
+
+[org.gnome.desktop.interface]
+gtk-theme='adw-gtk3'

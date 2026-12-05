@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Keep the GTK3 theme in step with the GNOME light/dark style (#1342).
+# Keep the GTK3 theme in step with the GNOME light/dark style (ublue-os/bluefin#5163).
 #
 # GTK3 apps ignore org.gnome.desktop.interface color-scheme: they only read
 # gtk-theme. So with Settings > Appearance set to Dark, GTK3 apps stay light
@@ -7,7 +7,7 @@
 # adw-gtk3-dark whenever color-scheme changes, and once at login.
 #
 # It only acts while gtk-theme is adw-gtk3 or adw-gtk3-dark (adw-gtk3 is the
-# image default, zz0-bluefin-modifications.gschema.override). A theme the
+# image default, zz0-bluefin-gtk3-theme.gschema.override). A theme the
 # user picked by hand, including Adwaita, is left alone.
 #
 
