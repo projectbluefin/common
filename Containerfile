@@ -5,9 +5,9 @@ RUN apk add git && \
 WORKDIR /src
 RUN go build -ldflags="-s -w" -o /uwelcome .
 
-FROM docker.io/library/alpine:latest@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS build
+FROM docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS build
 
-COPY --from=ghcr.io/projectbluefin/bluefin-wallpapers-gnome:latest@sha256:091be9efddc645d6c83e5ea29eb50946af1badc0440c3a9049a25a583f5ae3de / /out/bluefin/usr/share
+COPY --from=ghcr.io/projectbluefin/bluefin-wallpapers-gnome:latest@sha256:cb9bf6624b03bb02a12a1e0bf35a0701a51a6074aa45e89e41ef179c222f44dc / /out/bluefin/usr/share
 
 RUN apk add just curl
 
@@ -18,7 +18,7 @@ RUN apk add just curl
 # system_files. The release's checksums.txt is verified against its Sigstore
 # bundle, signed by ChairLift's release workflow for exactly this tag, and the
 # archive against its checksums.txt entry, so a bump changes CHAIRLIFT_RELEASE only.
-ARG CHAIRLIFT_RELEASE=v26.11.9
+ARG CHAIRLIFT_RELEASE=v26.12.3
 ARG TARGETARCH
 COPY --from=ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 /ko-app/cosign /usr/local/bin/cosign
 RUN set -eu; \
@@ -69,12 +69,11 @@ RUN mkdir -p /out/bluefin/usr/share/backgrounds/bluefin && \
   mv /out/bluefin/usr/share/*.jxl /out/bluefin/usr/share/*.svg /out/bluefin/usr/share/*.xml /out/bluefin/usr/share/backgrounds/bluefin && \
   sed -i 's|~\/\.local\/share|\/usr\/share|' /out/bluefin/usr/share/backgrounds/bluefin/*.xml /out/bluefin/usr/share/gnome-background-properties/*.xml
 
-# Fetch game-devices-udev rules as individual raw files at a fixed commit SHA.
-# Codeberg/Gitea archive tarballs are generated on demand and their checksums
-# drift across infra changes, so per-file raw fetches with sha256 pins are used
-# instead (same pattern as the Yubico 70-u2f.rules fetch below).
-RUN install -d /tmp/gdu-rules /out/shared/usr/lib/udev/rules.d && \
-    cd /tmp/gdu-rules && \
+# Fetch the pinned game-devices-udev revision in one request. Verify the rules
+# themselves because Codeberg can regenerate the archive with different metadata.
+RUN set -eu; \
+    install -d /tmp/gdu-rules /out/shared/usr/lib/udev/rules.d; \
+    cd /tmp/gdu-rules; \
     { \
       echo "e48e973a533fb6ff81a2bdb6d4588f2234c18135e3148842a4bb6fdf7f90a1a7  8bitdo-gdu.rules"; \
       echo "996ea3c3f94bdfaf5182c913e8708f4524c910b77faf8ca3312e49fa15bdb50e  alpha_imaging_technology_co-gdu.rules"; \
@@ -103,14 +102,17 @@ RUN install -d /tmp/gdu-rules /out/shared/usr/lib/udev/rules.d && \
       echo "139f1b25429aa87786c1175b68fd70c5efe8babd6cbd39a7c06949fb4ee6c100  valve-gdu.rules"; \
       echo "a10746e36f240795bff096baa2b93e4885d99a281d216027f148642503e65d9f  vkb_sim-gdu.rules"; \
       echo "4db215f77201f1c2346a513cd1aea077eaf0805887100d9c05c9ae0527d6a171  zeroplus_technology_corporation-gdu.rules"; \
-    } > checksums.txt && \
-    for file in $(awk '{print $2}' checksums.txt); do \
-      curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 \
-        --output "$file" "https://codeberg.org/fabiscafe/game-devices-udev/raw/aaaf684043b33a330630335a3782b02ecf87a52e/src/$file"; \
-    done && \
-    sha256sum -c checksums.txt && \
-    for f in *.rules; do install -Dpm0644 "$f" "/out/shared/usr/lib/udev/rules.d/71-$f"; done && \
-  curl -fsSLo /out/shared/usr/lib/udev/rules.d/70-u2f.rules https://raw.githubusercontent.com/Yubico/libfido2/b974e7cf2ee7392134cc12c08b76a068cf250dd8/udev/70-u2f.rules && \
+    } > checksums.txt; \
+    curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 \
+      --output rules.tar.gz "https://codeberg.org/fabiscafe/game-devices-udev/archive/aaaf684043b33a330630335a3782b02ecf87a52e.tar.gz"; \
+    while read -r checksum file; do \
+      tar -xOzf rules.tar.gz "game-devices-udev/src/$file" > "$file"; \
+    done < checksums.txt; \
+    sha256sum -c checksums.txt; \
+    while read -r checksum file; do \
+      install -Dpm0644 "$file" "/out/shared/usr/lib/udev/rules.d/71-$file"; \
+    done < checksums.txt; \
+    curl -fsSLo /out/shared/usr/lib/udev/rules.d/70-u2f.rules https://raw.githubusercontent.com/Yubico/libfido2/b974e7cf2ee7392134cc12c08b76a068cf250dd8/udev/70-u2f.rules; \
     echo "eb5ab4db095e5bbc841b023ad3281a22f6d86fefccfaae06fc3f0e1db6cf8152  /out/shared/usr/lib/udev/rules.d/70-u2f.rules" | sha256sum -c
 
 COPY --from=uwelcome-build /uwelcome /out/shared/usr/bin/uwelcome

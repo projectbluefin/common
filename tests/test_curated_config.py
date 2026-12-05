@@ -92,6 +92,9 @@ def test_blocklisted_apps_stay_out_of_curated_content():
     # Steam stays discoverable so the `steam` before-transaction hook can intercept it.
     assert "com.valvesoftware.Steam" not in blocked_ids
     assert "com.valvesoftware.SteamLink" in curated_ids
+    # Flathub's Epic Games Launcher is denylisted in favor of FlatPark's com.epicgames.eglv2.
+    assert "com.epicgames.launcher" in blocked_ids
+    assert "com.epicgames.eglv2" in curated_ids
 
 
 def test_bazaar_config_valid():

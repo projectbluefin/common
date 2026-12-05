@@ -1,7 +1,7 @@
 ---
 name: image-identity
-version: "1.0"
-last_updated: "2026-10-15"
+version: "1.1"
+last_updated: "2026-12-04"
 id: image-identity
 one_line_purpose: Decide who owns image-identity and variant metadata across the org.
 entry_point: docs/skills/image-identity.md
@@ -79,6 +79,14 @@ are genuinely cross-repo and are what common's readers consume:
   exits 1 when nothing is booted so callers keep the baked value. Use it
   instead of re-deriving the booted ref; `ublue-image-info.sh` already routes
   through it.
+- `usr/libexec/ublue-booted-image-sync` + `ublue-booted-image.service` (+
+  `04-ublue-booted-image.preset` and `multi-user.target.wants/` symlink) — the
+  boot-time writer for every bootc image (`ConditionPathExists=/usr/bin/bootc`).
+  Always writes `/run/ublue-os/booted-image` so unprivileged readers work on
+  bootc ≥ 1.14. Only bind-mounts an updated `/run/ublue-os/image-info.json`
+  over `/usr/share/ublue-os/image-info.json` on editions that opt in by
+  shipping the marker file `/usr/lib/ublue-os/bind-mount-image-info` (Dakota
+  and Utah); classic Bluefin and Bluefin LTS keep their baked file untouched.
 - `usr/bin/ublue-image-info.sh` — the reader.
 - Consumers: `changelog.just`, `system.just`.
 

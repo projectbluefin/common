@@ -455,3 +455,18 @@ def test_main_aborts_on_unexpected_source_shape(curated_copy, capsys):
 
     assert curated_copy.read_text(encoding="utf-8") == before
     assert "error: unexpected source or file shape: KeyError('through')" in capsys.readouterr().err
+
+
+def test_preinstalled_flatpaks_reads_preinstall_dir_and_respects_install_flag(tmp_path):
+    ids = m.preinstalled_flatpaks(m.PREINSTALL_DIR)
+    assert {"io.github.kolunmi.Bazaar", "org.mozilla.firefox"} <= ids
+
+    (tmp_path / "enabled.preinstall").write_text(
+        "[Flatpak Preinstall org.example.Enabled]\nBranch=stable\nIsRuntime=false\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "disabled.preinstall").write_text(
+        "[Flatpak Preinstall org.example.Disabled]\nInstall=false\nBranch=stable\nIsRuntime=false\n",
+        encoding="utf-8",
+    )
+    assert m.preinstalled_flatpaks(tmp_path) == {"org.example.Enabled"}
