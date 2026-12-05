@@ -58,13 +58,15 @@ COPY --from=bluefin-common /system_files/usr /usr
 
 Bluefin-common provides a comprehensive Flatpak customization system with multiple layers:
 
-### System Flatpak Brewfiles
+### System Flatpak Preinstalls
 
-Default Flatpaks are now managed via Homebrew Brewfiles, allowing for declarative system-wide installation:
+Default system Flatpaks are declared in
+[`system_files/bluefin/usr/share/flatpak/preinstall.d/`](system_files/bluefin/usr/share/flatpak/preinstall.d/)
+and installed by `flatpak preinstall` from `/usr/share/flatpak/preinstall.d/`.
+The declarations include Firefox, GNOME apps, and utilities.
 
-- **`system-flatpaks.Brewfile`** - Core Flatpaks installed on all Bluefin variants, including Firefox, GNOME Circle apps, and utilities.
-
-System Flatpaks are installed via `flatpak preinstall` using declarations in `/usr/share/flatpak/preinstall.d/`.
+`system-flatpaks.Brewfile` is deprecated and retained only for downstream images
+during the migration.
 
 ### Flatpak Overrides
 
@@ -145,7 +147,7 @@ The Homebrew bundle files live under `system_files/bluefin/usr/share/ublue-os/ho
 (desktop-specific Flatpaks) and `system_files/shared/usr/share/ublue-os/homebrew/`
 (cross-variant CLI, tools, fonts, and developer environments):
 
-- **`system-flatpaks.Brewfile`** - Default system-wide Flatpaks for Bluefin variants.
+- **`system-flatpaks.Brewfile`** - Deprecated; retained only for downstream images during the migration to Flatpak preinstalls.
 - **`full-desktop.Brewfile`** - GNOME Circle and community Flatpaks for full desktop.
 - **`fonts.Brewfile`** / **`fonts-dev.Brewfile`** - System and monospace developer fonts.
 - **`cli.Brewfile`** - Common command-line utilities.
