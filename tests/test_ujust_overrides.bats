@@ -1,35 +1,41 @@
 #!/usr/bin/env bats
-# Regression coverage for distro recipe precedence in the ujust entry file.
+# Regression coverage for distro recipe precedence in the shipped ujust entry file.
+
+JUST_DIR="$BATS_TEST_DIRNAME/../system_files/shared/usr/share/ublue-os/just"
+WORKDIR=""
+
+setup() {
+    WORKDIR="$(mktemp -d)"
+    # Point the shipped files' absolute imports at a scratch directory.
+    for f in 00-entry.just 00-common.just; do
+        sed "s#/usr/share/ublue-os/just#${WORKDIR}#g" "${JUST_DIR}/${f}" > "${WORKDIR}/${f}"
+    done
+    printf 'shared-command:\n    @echo common\n' > "${WORKDIR}/shared.just"
+}
+
+teardown() {
+    rm -rf "${WORKDIR}"
+}
 
 @test "distro recipes override common recipes through the entry import" {
-    local workdir entry common shared distro
-    workdir="$(mktemp -d)"
-    entry="${workdir}/00-entry.just"
-    common="${workdir}/00-common.just"
-    shared="${workdir}/shared.just"
-    distro="${workdir}/90-distro.just"
-    trap 'rm -rf "${workdir}"' EXIT
+    printf 'shared-command:\n    @echo distro\n' > "${WORKDIR}/90-distro.just"
 
-    cat > "${entry}" <<EOF
-set allow-duplicate-recipes
-set ignore-comments
-import? "${distro}"
-import "${common}"
-EOF
-    cat > "${common}" <<'EOF'
-import "shared.just"
-EOF
-    cat > "${shared}" <<'EOF'
-shared-command:
-    @echo common
-EOF
-    cat > "${distro}" <<'EOF'
-shared-command:
-    @echo distro
-EOF
-
-    run just --justfile "${entry}" shared-command
+    run just --justfile "${WORKDIR}/00-entry.just" shared-command
 
     [ "${status}" -eq 0 ]
     [ "${output}" = "distro" ]
+}
+
+@test "common recipes run when no distro file exists" {
+    run just --justfile "${WORKDIR}/00-entry.just" shared-command
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "common" ]
+}
+
+@test "bare invocation resolves to the default recipe" {
+    run just --justfile "${WORKDIR}/00-entry.just" --dry-run
+
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"community-aliases-and-workarounds"* ]]
 }
