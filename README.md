@@ -63,12 +63,8 @@ Bluefin-common provides a comprehensive Flatpak customization system with multip
 Default Flatpaks are now managed via Homebrew Brewfiles, allowing for declarative system-wide installation:
 
 - **`system-flatpaks.Brewfile`** - Core Flatpaks installed on all Bluefin variants, including Firefox, GNOME Circle apps, and utilities.
-- **`system-dx-flatpaks.Brewfile`** - Additional development-focused Flatpaks for DX mode (6 applications including Podman Desktop, Builder, and DevToolbox).
 
-These can be installed using:
-```bash
-ujust install-system-flatpaks
-```
+System Flatpaks are installed via `flatpak preinstall` using declarations in `/usr/share/flatpak/preinstall.d/`.
 
 ### Flatpak Overrides
 
@@ -150,7 +146,6 @@ The Homebrew bundle files live under `system_files/bluefin/usr/share/ublue-os/ho
 (cross-variant CLI, tools, fonts, and developer environments):
 
 - **`system-flatpaks.Brewfile`** - Default system-wide Flatpaks for Bluefin variants.
-- **`system-dx-flatpaks.Brewfile`** - Additional Flatpaks for DX (Developer Experience) mode.
 - **`full-desktop.Brewfile`** - GNOME Circle and community Flatpaks for full desktop.
 - **`fonts.Brewfile`** / **`fonts-dev.Brewfile`** - System and monospace developer fonts.
 - **`cli.Brewfile`** - Common command-line utilities.

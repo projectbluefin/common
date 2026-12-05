@@ -8,6 +8,9 @@ StartLimitIntervalSec=600
 
 [Service]
 Type=oneshot
+# Images with Flatpak < 1.15.8 lack `flatpak preinstall`; skip cleanly rather
+# than failing the unit.
+ExecCondition=/bin/sh -c 'flatpak preinstall --help >/dev/null 2>&1'
 ExecStart=/usr/bin/flatpak preinstall -y
 RemainAfterExit=true
 Restart=on-failure

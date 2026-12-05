@@ -396,23 +396,6 @@ setup-lima:
     echo "  3. Open your project folder (\$HOME is mounted writable inside the VM)."
     echo "  4. In projects with devcontainers, VS Code will offer 'Reopen in Container'."
 
-# Install system flatpaks
-[group('System')]
-install-system-flatpaks $confirm="1":
-    #!/usr/bin/env bash
-    if [ "$confirm" != 0 ] ; then
-        gum confirm "Install system flatpaks?" || exit 0
-    fi
-    brew bundle --file="${TARGET_FLATPAK_FILE:-/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile}"
-
-# Install default system flatpaks (alias for install-system-flatpaks)
-
-# For additional developer tools, run: ujust devmode
-[group('System')]
-bluefin-apps:
-    echo "Installing default system flatpaks..."
-    @ujust install-system-flatpaks
-
 # Preview Bazaar curated config from a local common checkout
 # Usage: ujust bazaar-preview /path/to/common
 [group('System')]
