@@ -1,3 +1,4 @@
 [Flatpak Preinstall org.gnome.clocks]
 Branch=stable
 IsRuntime=false
+CollectionID=org.flathub.Stable

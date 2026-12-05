@@ -1,3 +1,4 @@
 [Flatpak Preinstall org.gtk.Gtk3theme.adw-gtk3]
 Branch=3.22
 IsRuntime=true
+CollectionID=org.flathub.Stable

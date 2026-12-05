@@ -1,3 +1,4 @@
 [Flatpak Preinstall org.gnome.Calendar]
 Branch=stable
 IsRuntime=false
+CollectionID=org.flathub.Stable

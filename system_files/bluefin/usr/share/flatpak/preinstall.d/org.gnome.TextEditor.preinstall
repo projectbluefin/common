@@ -1,3 +1,4 @@
 [Flatpak Preinstall org.gnome.TextEditor]
 Branch=stable
 IsRuntime=false
+CollectionID=org.flathub.Stable

@@ -1,3 +1,4 @@
 [Flatpak Preinstall org.gnome.DejaDup]
 Branch=stable
 IsRuntime=false
+CollectionID=org.flathub.Stable
