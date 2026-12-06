@@ -158,8 +158,7 @@ The Homebrew bundle files live under `system_files/bluefin/usr/share/ublue-os/ho
 - **`swift.Brewfile`** - Swift toolchain and dependencies.
 - **`nsl.Brewfile`** - Neural Style and creative AI toolset.
 
-Users can install opt-in bundles via ChairLift or the `ujust bbrew` command.
-The local Bluespeed stack can be installed directly with `ujust bluespeed`.
+Users install opt-in bundles from ChairLift's Applications page.
 
 ## CI / Testing
 

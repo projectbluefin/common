@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for update.just and toggle-updates recipes
+# Tests for the update.just update recipe
 
 bats_require_minimum_version 1.5.0
 
@@ -8,7 +8,6 @@ WORKDIR=""
 MOCKDIR=""
 COMMAND_LOG=""
 UPDATE_SCRIPT=""
-TOGGLE_SCRIPT=""
 
 _extract_script() {
     local recipe="$1" out_file="$2"
@@ -39,9 +38,7 @@ setup() {
     : > "${COMMAND_LOG}"
 
     UPDATE_SCRIPT="${WORKDIR}/update.sh"
-    TOGGLE_SCRIPT="${WORKDIR}/toggle-updates.sh"
     _extract_script "update" "${UPDATE_SCRIPT}"
-    _extract_script "toggle-updates" "${TOGGLE_SCRIPT}"
     python - <<'PY2' "${UPDATE_SCRIPT}"
 from pathlib import Path
 import sys
@@ -50,7 +47,7 @@ text = p.read_text()
 text = text.replace("/home/linuxbrew/.linuxbrew/bin/brew", "${MOCK_BREW_BIN:-/home/linuxbrew/.linuxbrew/bin/brew}")
 p.write_text(text)
 PY2
-    chmod +x "${UPDATE_SCRIPT}" "${TOGGLE_SCRIPT}"
+    chmod +x "${UPDATE_SCRIPT}"
 
     _write_mock "systemctl" <<'MOCK'
 #!/bin/bash
@@ -310,77 +307,6 @@ MOCK
     _run "${UPDATE_SCRIPT}"
     [ "${status}" -eq 0 ]
     ! grep -qF "brew upgrade" "${COMMAND_LOG}"
-}
-
-@test "toggle-updates: interactive Enable enables both uupd timers, starts only uupd.timer" {
-    MOCK_HAS_UUPD_TIMER=1 MOCK_GUM_CHOICE="Enable" _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [ -e "${SYSTEMD_STATE}/uupd.timer.enabled" ]
-    [ -e "${SYSTEMD_STATE}/uupd.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd-resume.timer.enabled" ]
-    [ ! -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-}
-
-@test "toggle-updates: legacy disable cancels its timer and enable reactivates it" {
-    touch "${SYSTEMD_STATE}/rpm-ostreed-automatic.timer.active" \
-        "${SYSTEMD_STATE}/rpm-ostreed-automatic.service.active" \
-        "${SYSTEMD_STATE}/uupd-resume.timer.active"
-    MOCK_GUM_CHOICE="Disable" _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [ ! -e "${SYSTEMD_STATE}/rpm-ostreed-automatic.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/rpm-ostreed-automatic.service.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-    ACTION=enable _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [ -e "${SYSTEMD_STATE}/rpm-ostreed-automatic.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/rpm-ostreed-automatic.service.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-}
-
-@test "toggle-updates: exits cleanly on Cancel" {
-    MOCK_GUM_CHOICE="Cancel" _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    ! grep -qF "systemctl enable" "${COMMAND_LOG}"
-    ! grep -qF "systemctl disable" "${COMMAND_LOG}"
-}
-
-@test "toggle-updates: ACTION=cancel exits without touching the timer" {
-    ACTION=cancel _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    ! grep -qF "systemctl enable" "${COMMAND_LOG}"
-    ! grep -qF "systemctl disable" "${COMMAND_LOG}"
-}
-
-@test "toggle-updates: ACTION is case-insensitive (ENABLE enables uupd timers)" {
-    MOCK_HAS_UUPD_TIMER=1 ACTION=ENABLE _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [ -e "${SYSTEMD_STATE}/uupd.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd-resume.timer.enabled" ]
-    [ ! -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-}
-
-# Regression contract for projectbluefin/common#1516: disabling cancels armed
-# timer triggers without stopping an update service that is already running.
-@test "toggle-updates: disabling and enabling uupd preserves a running updater" {
-    touch "${SYSTEMD_STATE}/uupd.timer.active" \
-        "${SYSTEMD_STATE}/uupd-resume.timer.active" \
-        "${SYSTEMD_STATE}/uupd.service.active"
-    MOCK_HAS_UUPD_TIMER=1 ACTION=disable _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [[ "${output}" == *"Updates have been disabled"* ]]
-    ! [[ "${output}" == *"Automatic updates are currently"* ]]
-    [ ! -e "${SYSTEMD_STATE}/uupd.timer.active" ]
-    [ ! -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd.service.active" ]
-    MOCK_HAS_UUPD_TIMER=1 ACTION=enable _run "${TOGGLE_SCRIPT}"
-    [ "${status}" -eq 0 ]
-    [[ "${output}" == *"Updates have been enabled"* ]]
-    ! [[ "${output}" == *"Automatic updates are currently"* ]]
-    [ -e "${SYSTEMD_STATE}/uupd.timer.active" ]
-    # uupd-resume.timer is enabled for the next resume but not armed now.
-    [ -e "${SYSTEMD_STATE}/uupd-resume.timer.enabled" ]
-    [ ! -e "${SYSTEMD_STATE}/uupd-resume.timer.active" ]
-    [ -e "${SYSTEMD_STATE}/uupd.service.active" ]
 }
 
 @test "uupd-on-ac: switch-off skips cleanly but wait failures remain errors" {
