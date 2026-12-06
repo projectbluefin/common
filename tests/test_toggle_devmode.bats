@@ -77,6 +77,7 @@ case "$1" in
     spin)
         while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
             [ "$1" = "--title" ] && echo "gum spin title:$2" >> "${COMMAND_LOG}"
+            [ "$1" = "--show-error" ] && echo "gum spin --show-error" >> "${COMMAND_LOG}"
             shift
         done
         shift
@@ -266,6 +267,25 @@ pkexec bash -c" ]
     run ! grep -q '^flatpak ' "${COMMAND_LOG}"
     run ! grep -qx 'brew install nvim' "${COMMAND_LOG}"
     run ! grep -q '^pkexec ' "${COMMAND_LOG}"
+    [ ! -e "${HOME}/.config/bluefin/devmode" ]
+}
+
+@test "toggle-devmode: every install step shows its error output when it fails" {
+    _choose "  Docker" "  Helix"
+    _run_devmode
+    [ "${status}" -eq 0 ]
+    [ "$(grep -c '^gum spin title:' "${COMMAND_LOG}")" -eq 3 ]
+    [ "$(grep -c '^gum spin --show-error$' "${COMMAND_LOG}")" -eq 3 ]
+}
+
+@test "toggle-devmode: without Homebrew it explains why and stops before the menu" {
+    rm "${WORKDIR}/bin/brew"
+    _choose "  Docker"
+    PATH="${WORKDIR}/bin:/usr/bin:/bin" _run_devmode
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"Homebrew is not available yet"* ]]
+    run ! grep -q '^gum choose' "${COMMAND_LOG}"
+    [ -z "$(_installs)" ]
     [ ! -e "${HOME}/.config/bluefin/devmode" ]
 }
 

@@ -75,6 +75,15 @@ toggle-devmode:
         echo ""
     fi
 
+    # Every run installs the devcontainer CLI with Homebrew, which is missing
+    # in the live session and until first-boot Homebrew setup finishes.
+    if ! command -v brew >/dev/null 2>&1; then
+        echo "Homebrew is not available yet, and Developer Mode installs its tools with it." >&2
+        echo "On a new install, wait for Homebrew setup to finish, open a new terminal, and run 'ujust toggle-devmode' again." >&2
+        echo "The live installer session has no Homebrew: install the system first." >&2
+        exit 1
+    fi
+
     CHOICES="$(gum choose --no-limit \
         --height 22 \
         --selected-prefix "◉  " \
@@ -178,7 +187,7 @@ toggle-devmode:
         local bar; bar="$(_dx_bar "${idx}" "${total}")"
         local digits=${#total} label
         printf -v label "%*d/%*d" "${digits}" "$((idx+1))" "${digits}" "${total}"
-        if gum spin --spinner dot \
+        if gum spin --spinner dot --show-error \
                 --title " ${bar}  ${label}  ${name}" -- "$@"; then
             gum style --foreground 42 "✓ ${name}"
         else
