@@ -49,7 +49,6 @@ numlock-state=true
 dock-fixed=true
 force-straight-corner=false
 custom-theme-shrink=true
-disable-overview-on-startup=true
 transparency-mode='DYNAMIC'
 animation-time=0.15
 background-color='rgb(40,40,40)'
