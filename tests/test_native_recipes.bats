@@ -116,6 +116,13 @@ teardown() {
     grep -q '^brew bundle --file=/usr/share/ublue-os/homebrew/cli.Brewfile$' "${COMMAND_LOG}"
 }
 
+@test "native bluefin-cli: CLI bundle includes terminal collaboration tools" {
+    local bundle="${ROOT}/system_files/shared/usr/share/ublue-os/homebrew/cli.Brewfile"
+    grep -qFx 'brew "et"' "${bundle}"
+    grep -qFx 'brew "upterm"' "${bundle}"
+    grep -qFx 'brew "zellij"' "${bundle}"
+}
+
 @test "native bluefin-cli: disabling does not reinstall CLI bundle" {
     echo 'source /usr/share/ublue-os/bling/bling.sh' > "${HOME}/.bashrc"
     _run_recipe "${SYSTEM_JUST}" bluefin-cli
