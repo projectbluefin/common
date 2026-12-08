@@ -26,6 +26,11 @@ import subprocess
 import pytest
 import yaml
 
+from _dconf_menu import (
+    CUSTOM_COMMAND_MENU,
+    parse_custom_command_menu as _parse_custom_command_menu,
+)
+
 
 ROOT = Path(__file__).parent.parent
 CONFIG = ROOT / "system_files/shared/usr/share/chairlift/config.yml"
@@ -889,62 +894,9 @@ def test_airlift_provenance_cites_the_cask_pin():
 # See projectbluefin/common#1396.
 # ---------------------------------------------------------------------------
 
-CUSTOM_COMMAND_MENU = (
-    ROOT / "system_files/bluefin/etc/dconf/db/distro.d/04-bluefin-custom-command-menu"
-)
 ASK_BLUEFIN_LABEL = "Ask Bluefin"
 ASK_BLUEFIN_SLOT = 11
 ASK_BLUEFIN_COMMAND = f"{CHAIRLIFT_WRAPPER} --ask-bluefin"
-
-
-_GVARIANT_MENU_TUPLE = re.compile(
-    r"\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*'((?:[^'\\]|\\.)*)'\s*,\s*'((?:[^'\\]|\\.)*)'\s*,\s*(true|false)\s*\)"
-)
-
-
-def _parse_custom_command_menu(
-    path: Path = CUSTOM_COMMAND_MENU,
-) -> tuple[dict[int, tuple[str, str, str, bool]], list[int]]:
-    """Parse the dconf-style key=value entries into a slot map + the order list.
-
-    The file uses single-quoted GVariant strings and unquoted integers. The
-    menu's tuple shape is (label, command, accelerator, enabled).
-    """
-    entries: dict[int, tuple[str, str, str, bool]] = {}
-    order: list[int] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("menuoptions-setting"):
-            continue
-        if line.startswith("command-order="):
-            inner = line[len("command-order="):]
-            order = [int(x.strip()) for x in inner.strip("[]").split(",") if x.strip()]
-            continue
-        if line.startswith("menu"):
-            continue
-        if not line.startswith("command"):
-            continue
-        key, _, value = line.partition("=")
-        slot = int(key[len("command"):])
-        # GVariant tuple literal: ('label', 'command', 'accelerator', true)
-        body = value.strip()
-        assert body.startswith("(") and body.endswith(")"), (
-            f"unexpected tuple syntax in {CUSTOM_COMMAND_MENU.name}: {raw!r}"
-        )
-        # Match quoted fields so commas inside a command don't split the tuple.
-        match = _GVARIANT_MENU_TUPLE.fullmatch(body)
-        assert match, (
-            f"expected ('label', 'command', 'accel', bool) 4-tuple in "
-            f"{CUSTOM_COMMAND_MENU.name}: {raw!r}"
-        )
-        label, command, accelerator = (
-            re.sub(r"\\(.)", r"\1", g) for g in match.group(1, 2, 3)
-        )
-        enabled = match.group(4) == "true"
-        entries[slot] = (label, command, accelerator, enabled)
-    return entries, order
 
 
 def test_menu_parser_keeps_commas_and_escaped_quotes_inside_fields(tmp_path):
