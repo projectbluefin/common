@@ -101,6 +101,35 @@ run_condition() {
     [ "$(section_values "${SERVICE_FILE}" Service Type)" = "oneshot" ]
 }
 
+@test "appstream refresh: ExecStartPre updates system remote metadata and tolerates remote errors" {
+    local value script
+    [ "$(section_values "${SERVICE_FILE}" Service ExecStartPre | wc -l)" -eq 1 ]
+    [ -z "$(section_values "${SERVICE_FILE}" Unit ExecStartPre)" ]
+    [ -z "$(section_values "${SERVICE_FILE}" Install ExecStartPre)" ]
+    value="$(section_values "${SERVICE_FILE}" Service ExecStartPre)"
+    [[ "${value}" == "-/bin/sh -c '"*"'" ]]
+    script="${value#-/bin/sh -c \'}"
+    script="${script%\'}"
+
+    cat > "${WORKDIR}/bin/flatpak" <<EOF
+#!/bin/sh
+if [ "\$1" = "remotes" ]; then
+    printf 'flathub\nflatpark\n'
+    exit 0
+fi
+printf '%s\n' "\$*" >> "${WORKDIR}/flatpak.calls"
+if [ "\$*" = "remote-modify --update-metadata --system flatpark" ]; then
+    exit 1
+fi
+exit 0
+EOF
+    chmod +x "${WORKDIR}/bin/flatpak"
+
+    run env PATH="${WORKDIR}/bin:${PATH}" /bin/sh -c "${script//\/usr\/bin\/flatpak/flatpak}"
+    [ "${status}" -eq 0 ]
+    [ "$(cat "${WORKDIR}/flatpak.calls")" = $'remote-modify --update-metadata --system flathub\nremote-modify --update-metadata --system flatpark' ]
+}
+
 @test "appstream refresh: no boot target pulls in the service" {
     local key
     for key in WantedBy RequiredBy UpheldBy; do
