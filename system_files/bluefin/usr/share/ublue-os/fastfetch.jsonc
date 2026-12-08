@@ -52,7 +52,7 @@
       "type": "command",
       "key": "󰔠",
       "keyColor": "#eed49f",
-      "text": "date -d$(ls -alct /var/log --time-style=full-iso|tail -1|awk '{print $6}') +'Forged on %b %d %G'",
+      "text": "d=$(cat /var/lib/ublue-os/install-date 2>/dev/null); [ -n \"$d\" ] || d=$(ls -alct /var/log --time-style=full-iso|tail -1|awk '{print $6}'); date -d\"$d\" +'Forged on %b %d %G'",
       "shell": "/bin/bash"
     },
     "break",
@@ -60,7 +60,7 @@
       "type": "command",
       "key": "󱍢",
       "keyColor": "#0066cc",
-      "text": "cat /usr/share/ublue-os/fastfetch-user-count",
+      "text": "grep -qv '^…$' /usr/share/ublue-os/fastfetch-user-count 2>/dev/null && cat /usr/share/ublue-os/fastfetch-user-count",
       "shell": "/bin/bash",
       "format": "Murder Chickens: {1} (weekly)"
     },
@@ -68,7 +68,7 @@
       "type": "command",
       "key": "",
       "keyColor": "#ff5c00",
-      "text": "cat /usr/share/ublue-os/bazaar-install-count",
+      "text": "grep -qv '^…$' /usr/share/ublue-os/bazaar-install-count 2>/dev/null && cat /usr/share/ublue-os/bazaar-install-count",
       "shell": "/bin/bash",
       "format": "Bazaar Installs: {1} (weekly)"
     },

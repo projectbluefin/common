@@ -1,6 +1,7 @@
 set allow-duplicate-recipes
 set ignore-comments
 
+[default]
 _default:
     #!/usr/bin/bash
     echo "https://docs.projectbluefin.io/administration#community-aliases-and-workarounds"

@@ -49,7 +49,6 @@ numlock-state=true
 dock-fixed=true
 force-straight-corner=false
 custom-theme-shrink=true
-disable-overview-on-startup=true
 transparency-mode='DYNAMIC'
 animation-time=0.15
 background-color='rgb(40,40,40)'
@@ -80,7 +79,7 @@ center-new-windows=true
 check-alive-timeout=uint32 20000
 
 [com.github.stunkymonkey.nautilus-open-any-terminal]
-terminal='ptyxis'
+terminal='ghostty'
 keybindings=''
 new-tab=false
 flatpak='off'
@@ -106,12 +105,3 @@ folder-children=['Games', 'GamingUtilities', 'Utilities', 'Containers', 'Wine', 
 [org.gnome.settings-daemon.plugins.media-keys]
 custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom3/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom4/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom5/']
 home=['']
-
-# Ptyxis color palette is recognized as a relocatable schema
-[org.gnome.Ptyxis]
-interface-style='system'
-restore-session=false
-restore-window-size=false
-audible-bell=false
-profile-uuids=['2871e8027773ae74d6c87a5f659bbc74']
-default-profile-uuid='2871e8027773ae74d6c87a5f659bbc74'
