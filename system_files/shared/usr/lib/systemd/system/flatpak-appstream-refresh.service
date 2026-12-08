@@ -10,6 +10,10 @@ StartLimitBurst=3
 [Service]
 Type=oneshot
 ExecCondition=bash -c 'v=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null | cut -d" " -f2); case "$v" in 1|3) exit 1;; esac'
+# Sync remote config metadata (e.g. xa.gpg-keys-hash) on the host so sandboxed
+# stores like Bazaar do not trigger flatpak-system-helper UpdateRemote with a
+# sandbox-private /tmp path.
+ExecStartPre=-/bin/sh -c 'for r in $(/usr/bin/flatpak remotes --system --columns=name); do /usr/bin/flatpak remote-modify --update-metadata --system "$r" || true; done'
 ExecStart=/usr/bin/flatpak update --appstream --system --noninteractive
 RemainAfterExit=yes
 Restart=on-failure
