@@ -1009,3 +1009,47 @@ def test_no_system_file_references_ask_projectbluefin_io():
         "these shipped files still reference ask.projectbluefin.io: "
         + ", ".join(str(o.relative_to(ROOT)) for o in offenders)
     )
+
+
+# ---------------------------------------------------------------------------
+# Documentation launcher — the app-grid entry that mirrors the shell menu.
+#
+# The shell menu's Documentation entry
+# (system_files/bluefin/etc/dconf/db/distro.d/04-bluefin-custom-command-menu)
+# should open https://docs.projectbluefin.io/ as well, so the two stay in sync.
+# Launching the local /usr/share/doc/bluefin/bluefin.pdf broke on editions that
+# do not ship the PDF or whose Papers Flatpak cannot read host paths.
+# ---------------------------------------------------------------------------
+
+DOCUMENTATION_DESKTOP = (
+    ROOT / "system_files/bluefin/usr/share/applications/documentation.desktop"
+)
+DOCS_URL = "https://docs.projectbluefin.io/"
+
+
+def _documentation_desktop_entry(path: Path) -> dict[str, str]:
+    entry: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            continue
+        key, sep, value = line.partition("=")
+        assert sep == "=", f"Malformed desktop entry line in {path.name}: {raw!r}"
+        entry[key.strip()] = value.strip()
+    return entry
+
+
+def test_documentation_launcher_opens_online_docs():
+    """Opening the launcher must show the docs website, not a local PDF."""
+    entry = _documentation_desktop_entry(DOCUMENTATION_DESKTOP)
+    assert entry.get("Type") == "Application"
+    assert entry.get("Exec") == f"xdg-open {DOCS_URL}"
+
+
+def test_documentation_launcher_does_not_require_local_pdf():
+    """No edition ships the launcher's old host PDF path."""
+    text = DOCUMENTATION_DESKTOP.read_text(encoding="utf-8")
+    assert "bluefin.pdf" not in text
+    assert "org.gnome.Papers" not in text
