@@ -29,3 +29,20 @@ def test_string_list_keys_end_with_semicolon():
             if match and match.group(3).strip() and not match.group(3).rstrip().endswith(";"):
                 problems.append(f"{path.relative_to(ROOT)}:{lineno}: {line}")
     assert not problems, "string lists must end with ';':\n" + "\n".join(problems)
+
+
+def test_documentation_launcher_forwards_bundled_pdf():
+    """Papers ships as a Flatpak whose sandbox cannot see the host's
+    /usr/share/doc, and flatpak rejects --filesystem grants under /usr
+    ("Path /usr is reserved by Flatpak", common/flatpak-exports.c
+    dont_export_in[]). With --file-forwarding and @@ markers, flatpak run
+    exports just the bundled PDF through the document portal, so the
+    launcher opens the offline manual. See projectbluefin/common#1848."""
+    entry = ROOT / "system_files/bluefin/usr/share/applications/documentation.desktop"
+    exec_line = next(
+        line
+        for line in entry.read_text(encoding="utf-8").splitlines()
+        if line.startswith("Exec=")
+    )
+    assert "--file-forwarding" in exec_line, exec_line
+    assert "@@ /usr/share/doc/bluefin/bluefin.pdf @@" in exec_line, exec_line
