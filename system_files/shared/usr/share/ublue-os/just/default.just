@@ -34,6 +34,14 @@ logs-last-boot:
 # Enroll Nvidia driver & KMOD signing key for secure boot - Enter password "universalblue" if prompted
 enroll-secure-boot-key:
     #!/usr/bin/bash
+    DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT:-/usr/libexec/dakota-secure-boot}"
+    if [ -x "${DAKOTA_SECURE_BOOT}" ]; then
+        if [ ! -t 0 ]; then
+            echo "Interactive terminal required" >&2
+            exit 1
+        fi
+        exec sudo "${DAKOTA_SECURE_BOOT}" enroll
+    fi
     ENROLLMENT_PASSWORD="universalblue"
     sudo bash <<EOF
     mokutil --timeout -1
