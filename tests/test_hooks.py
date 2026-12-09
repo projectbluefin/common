@@ -380,7 +380,6 @@ class TestSteamHook:
         assert calls[0] == [
             "flatpak-spawn", "--host",
             "/home/linuxbrew/.linuxbrew/bin/chairlift-wrapper",
-            "--dx-mode",
         ]
 
 # ---------------------------------------------------------------------------
