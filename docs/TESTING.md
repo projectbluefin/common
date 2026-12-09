@@ -78,7 +78,7 @@ Some scripts interact with hardware that cannot be present in CI:
 
 | Script | Hardware dependency | Test boundary |
 |--------|--------------------|--------------------|
-| `luks-tpm2-autounlock` | TPM2 chip | Test UUID parsing, device resolution, flag construction. Mock `gum` and `systemd-cryptenroll` via PATH. Full integration: `projectbluefin/testsuite`. |
+| `luks-tpm2-autounlock` | TPM2 chip | Test UUID parsing, device resolution, root LUKS fallback, flag construction. Mock `gum`, `systemd-cryptenroll`, `findmnt` and `lsblk` via PATH. Full integration: `projectbluefin/testsuite`. |
 | Any script using `gum` | Interactive TTY | Mock `gum` via PATH stub in `tests/` setup. |
 
 **Never block CI on hardware.** Extract hardware-dependent calls behind mocked

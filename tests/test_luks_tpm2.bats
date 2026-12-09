@@ -267,6 +267,37 @@ _mock_lsblk() {
     grep -q -- "--tpm2-pcrs=7 /dev/nvme0n1p3" "${WORKDIR}/cryptenroll.log"
 }
 
+@test "luks: an rd.luks device that exists wins over the root lookup" {
+    local uuid="cmdline-uuid-mnop"
+    touch "${DEV_DIR}/${uuid}"
+    local fake_dev="${WORKDIR}/dev/sdd2"
+    touch "${fake_dev}"
+    ln -s "${fake_dev}" "${DISK_BY_UUID_DIR}/${uuid}"
+    echo "rd.luks.uuid=${uuid}" > "${CMDLINE_FILE}"
+    _mock_findmnt "/sysroot=/dev/mapper/root"
+    _mock_lsblk "/dev/mapper/root crypt" "/dev/nvme0n1p3 part"
+    # Enable, then decline the PIN.
+    printf '#!/bin/bash\ncount_file=%s/gum_calls\ncount=$(($(cat "${count_file}" 2>/dev/null || echo 0) + 1))\necho "${count}" > "${count_file}"\nif [ "${count}" -eq 2 ]; then exit 1; fi\nexit 0\n' \
+        "${WORKDIR}" > "${WORKDIR}/bin/gum"
+
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -q -- "--tpm2-pcrs=7 ${fake_dev}" "${WORKDIR}/cryptenroll.log"
+    [ ! -e "${WORKDIR}/lsblk.log" ]
+}
+
+@test "luks: falls back to the root device when the rd.luks device is absent" {
+    echo "rd.luks.uuid=stale-uuid-qrst" > "${CMDLINE_FILE}"
+    _mock_findmnt "/sysroot=/dev/mapper/root"
+    _mock_lsblk "/dev/mapper/root crypt" "/dev/nvme0n1p3 part"
+    # Disable path: only wipes the TPM2 slot.
+    printf '#!/bin/bash\nexit 1\n' > "${WORKDIR}/bin/gum"
+
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -q -- "--wipe-slot=tpm2 /dev/nvme0n1p3" "${WORKDIR}/cryptenroll.log"
+}
+
 @test "luks: still reports a missing LUKS device when root is not encrypted" {
     echo "quiet splash rw" > "${CMDLINE_FILE}"
     _mock_findmnt "/sysroot=/dev/nvme0n1p3"
