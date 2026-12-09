@@ -1,9 +1,9 @@
 #!/usr/bin/env bats
-# Tests for system_files/shared/usr/bin/rechunker-group-fix
+# Tests for system_files/classic/usr/bin/rechunker-group-fix
 #
 # Run: bats tests/test_rechunker_group_fix.bats
 
-SCRIPT="$BATS_TEST_DIRNAME/../system_files/shared/usr/bin/rechunker-group-fix"
+SCRIPT="$BATS_TEST_DIRNAME/../system_files/classic/usr/bin/rechunker-group-fix"
 WORKDIR=""
 
 setup() {
@@ -109,7 +109,7 @@ teardown() {
 # system or a VM boot.
 # ---------------------------------------------------------------------------
 
-UNIT="$BATS_TEST_DIRNAME/../system_files/shared/usr/lib/systemd/system/rechunker-group-fix.service"
+UNIT="$BATS_TEST_DIRNAME/../system_files/classic/usr/lib/systemd/system/rechunker-group-fix.service"
 
 @test "rechunker unit: carries no local-fs ordering edge (cycle edge removed)" {
     # Strip comment lines, then assert no local-fs reference remains in active
@@ -157,7 +157,7 @@ UNIT="$BATS_TEST_DIRNAME/../system_files/shared/usr/lib/systemd/system/rechunker
     command -v systemd-analyze >/dev/null 2>&1 || skip "systemd-analyze not available"
     local root_dir="${BATS_TEST_TMPDIR}/systemd-root"
     mkdir -p "${root_dir}/usr/bin" "${root_dir}/usr/lib/systemd/system" "${root_dir}/etc"
-    cp "$BATS_TEST_DIRNAME/../system_files/shared/usr/bin/rechunker-group-fix" "${root_dir}/usr/bin/"
+    cp "$BATS_TEST_DIRNAME/../system_files/classic/usr/bin/rechunker-group-fix" "${root_dir}/usr/bin/"
     for cmd in bash systemd-sysusers systemd-tmpfiles; do
         touch "${root_dir}/usr/bin/${cmd}"
         chmod +x "${root_dir}/usr/bin/${cmd}"

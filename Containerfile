@@ -141,6 +141,9 @@ FROM scratch AS ctx
 COPY /system_files/shared /system_files/shared/
 COPY /bluefin-branding/system_files /system_files/bluefin
 COPY /system_files/bluefin /system_files/bluefin
+# Classic-only files (legacy-rechunk migration aid, classic launchers). No
+# current consumer copies this tree; Dakota and Utah copy only shared/ and bluefin/.
+COPY /system_files/classic /system_files/classic
 
 COPY --from=build /out/shared /system_files/shared
 COPY --from=build /out/bluefin /system_files/bluefin

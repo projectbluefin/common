@@ -85,17 +85,9 @@ common and applies `patches/common/0002-ghostty-dual-theme.patch` via
 `elements/bluefin/common.bst` to follow GNOME's Light/Dark setting. Treat it as
 a Dakota-specific override, not a separate canonical config.
 
-If you add a file to `system_files/shared/` that should **not** appear in dakota (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), add explicit `rm -f` lines to `dakota/elements/bluefin/common.bst` immediately after the copy block:
+If a file should **not** appear in dakota or utah (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), put it in `system_files/classic/` instead of `system_files/shared/`. Neither image copies `classic/`, so no `rm -f` lines are needed downstream.
 
-```yaml
-# Dakota is a fresh BuildStream image — strip files that only apply to
-# users migrating from legacy ublue-os/rechunk-based images.
-rm -f "%{install-root}%{prefix}/bin/rechunker-group-fix"
-rm -f "%{install-root}%{prefix}/lib/systemd/system/rechunker-group-fix.service"
-rm -f "%{install-root}%{prefix}/lib/systemd/system-preset/00-rechunker-group-fix.preset"
-```
-
-**Current exclusions in `common.bst`:** `rechunker-group-fix` (script + service + preset) — migration aid for legacy rechunk-based image rebases; not needed on a fresh dakota install.
+**Current classic-only files:** `rechunker-group-fix` (script + service + preset) and the `system-update`, `discourse` and `documentation` launchers. Moved out of `shared/` and `bluefin/` in [common#1817](https://github.com/projectbluefin/common/issues/1817). The matching `rm -f` lines in dakota's `common.bst` and utah's `scripts/configure-services.sh` are now no-ops and can be dropped.
 
 ## rechunker-group-fix — architecture and fix history
 
@@ -103,7 +95,7 @@ rm -f "%{install-root}%{prefix}/lib/systemd/system-preset/00-rechunker-group-fix
 
 `rechunker-group-fix` ensures that users rebasing from images built with `nss-altfiles` (groups stored in `/usr/lib/group`) do not break their gshadow file when switching to an image that uses `/etc/group`. Without it, missing gshadow entries cause black screens and non-booting systems.
 
-Key files (all live in `system_files/shared/`):
+Key files (all live in `system_files/classic/`, which no current image copies):
 - `usr/bin/rechunker-group-fix` — script that syncs group→gshadow entries
 - `usr/lib/systemd/system/rechunker-group-fix.service` — service that runs the script at boot
 - `usr/lib/systemd/system-preset/00-rechunker-group-fix.preset` — enables the service on install
@@ -144,9 +136,9 @@ Do not remove the flock — concurrent sysusers runs can corrupt the file.
 
 **bluefin-lts** has never had its own copy — it has always deferred to common. No removal needed.
 
-**dakota** actively strips these files (see exclusion pattern above) since it is a fresh BuildStream image and the migration path does not apply.
+**dakota** used to strip these files after copying `shared/`, since it is a fresh BuildStream image and the migration path does not apply. Since common#1817 they live in `classic/`, which dakota does not copy.
 
-**Future agents:** If you need to change the rechunker service ordering or script behavior, edit only `system_files/shared/` in this repo. Check that no consuming repo (bluefin, bluefin-lts) has re-introduced a shadowing copy before declaring the fix applied.
+**Future agents:** If you need to change the rechunker service ordering or script behavior, edit `system_files/classic/` in this repo. Classic bluefin and bluefin-lts vendor common since 2026-11-16, so a change here does not reach them; fix their vendored copies there.
 
 ## Verification
 
