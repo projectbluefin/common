@@ -32,6 +32,11 @@ setup() {
         > "${WORKDIR}/bin/systemd-cryptenroll"
     chmod +x "${WORKDIR}/bin/systemd-cryptenroll"
 
+    # Mock findmnt — default: nothing mounted, so the root fallback finds no
+    # device unless a test configures one (see _mock_findmnt).
+    printf '#!/bin/bash\nexit 1\n' > "${WORKDIR}/bin/findmnt"
+    chmod +x "${WORKDIR}/bin/findmnt"
+
     export PATH="${WORKDIR}/bin:${PATH}"
 
     # Testability overrides matching the script's env vars
@@ -178,4 +183,96 @@ teardown() {
     [ "${status}" -eq 0 ]
     grep -q "\-\-tpm2-with-pin=yes" "${WORKDIR}/cryptenroll.log"
     grep -q "\-\-tpm2-pcrs=7" "${WORKDIR}/cryptenroll.log"
+}
+
+# ---------------------------------------------------------------------------
+# find_root_luks_device — no rd.luks.* on the command line (Dakota installer)
+# ---------------------------------------------------------------------------
+
+# findmnt mock: prints the source configured for a mountpoint, fails otherwise.
+_mock_findmnt() {
+    # args: "<mountpoint>=<source>" ...
+    {
+        echo '#!/bin/bash'
+        echo 'mp="${*: -1}"'
+        echo 'case "$mp" in'
+        local pair
+        for pair in "$@"; do
+            echo "  '${pair%%=*}') echo '${pair#*=}' ;;"
+        done
+        echo '  *) exit 1 ;;'
+        echo 'esac'
+    } > "${WORKDIR}/bin/findmnt"
+    chmod +x "${WORKDIR}/bin/findmnt"
+}
+
+# lsblk mock: prints the given ancestry (PATH TYPE lines) for any device.
+_mock_lsblk() {
+    printf '#!/bin/bash\necho "lsblk: $*" >> %s/lsblk.log\nprintf "%%s\\n" %s\n' \
+        "${WORKDIR}" "$(printf "'%s' " "$@")" > "${WORKDIR}/bin/lsblk"
+    chmod +x "${WORKDIR}/bin/lsblk"
+}
+
+@test "find_root_luks_device: finds the LUKS partition under /sysroot" {
+    _mock_findmnt "/sysroot=/dev/mapper/root"
+    _mock_lsblk "/dev/mapper/root crypt" "/dev/nvme0n1p3 part" "/dev/nvme0n1 disk"
+    run find_root_luks_device
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "/dev/nvme0n1p3" ]
+    grep -q -- "-nrpso PATH,TYPE /dev/mapper/root" "${WORKDIR}/lsblk.log"
+}
+
+@test "find_root_luks_device: falls back to / when /sysroot is not a mount" {
+    _mock_findmnt "/=/dev/mapper/luks-abc"
+    _mock_lsblk "/dev/mapper/luks-abc crypt" "/dev/sda2 part"
+    run find_root_luks_device
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "/dev/sda2" ]
+}
+
+@test "find_root_luks_device: skips a composefs / with no block device" {
+    _mock_findmnt "/=composefs"
+    _mock_lsblk "/dev/mapper/root crypt" "/dev/sda2 part"
+    run find_root_luks_device
+    [ "${status}" -ne 0 ]
+    [ -z "${output}" ]
+    [ ! -e "${WORKDIR}/lsblk.log" ]
+}
+
+@test "find_root_luks_device: finds LUKS under LVM (lvm on crypt on part)" {
+    _mock_findmnt "/sysroot=/dev/mapper/vg-root"
+    _mock_lsblk "/dev/mapper/vg-root lvm" "/dev/mapper/luks-xyz crypt" "/dev/sda3 part" "/dev/sda disk"
+    run find_root_luks_device
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "/dev/sda3" ]
+}
+
+@test "find_root_luks_device: returns 1 for an unencrypted root" {
+    _mock_findmnt "/sysroot=/dev/nvme0n1p3"
+    _mock_lsblk "/dev/nvme0n1p3 part" "/dev/nvme0n1 disk"
+    run find_root_luks_device
+    [ "${status}" -ne 0 ]
+    [ -z "${output}" ]
+}
+
+@test "luks: enrolls the root LUKS device when the cmdline has no rd.luks (dakota#2058)" {
+    echo "quiet splash rw" > "${CMDLINE_FILE}"
+    _mock_findmnt "/sysroot=/dev/mapper/root"
+    _mock_lsblk "/dev/mapper/root crypt" "/dev/nvme0n1p3 part"
+    printf '#!/bin/bash\ncount_file=%s/gum_calls\ncount=$(($(cat "${count_file}" 2>/dev/null || echo 0) + 1))\necho "${count}" > "${count_file}"\nif [ "${count}" -eq 2 ]; then exit 1; fi\nexit 0\n' \
+        "${WORKDIR}" > "${WORKDIR}/bin/gum"
+
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -q -- "--tpm2-pcrs=7 /dev/nvme0n1p3" "${WORKDIR}/cryptenroll.log"
+}
+
+@test "luks: still reports a missing LUKS device when root is not encrypted" {
+    echo "quiet splash rw" > "${CMDLINE_FILE}"
+    _mock_findmnt "/sysroot=/dev/nvme0n1p3"
+    _mock_lsblk "/dev/nvme0n1p3 part"
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"Could not find LUKS device"* ]]
+    [ ! -e "${WORKDIR}/cryptenroll.log" ]
 }
