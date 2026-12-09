@@ -74,7 +74,7 @@ def handle_steam():
 
         case 'action':
             try:
-                spawn_chairlift('--dx-mode')
+                spawn_chairlift()
             except:
                 pass
             return ''
