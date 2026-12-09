@@ -18,7 +18,8 @@ _extract_recipe() {
         found && /^[^[:space:]]/ { exit }
         found { sub(/^    /, ""); print }
     ' "${SYSTEM_JUST}" \
-        | sed 's|{{ justfile() }}|${JUSTFILE_PATH}|g' > "${out_file}"
+        | sed -e 's|{{ justfile() }}|${JUSTFILE_PATH}|g' \
+              -e 's|{{ issue_number }}|${ISSUE_NUMBER:-531}|g' > "${out_file}"
     chmod +x "${out_file}"
     # Guard against a recipe rename silently producing an empty test subject.
     [ -s "${out_file}" ]
@@ -294,4 +295,260 @@ MOCK
     [[ "$output" == *"== Kernel Signature =="* ]]
     ! grep -q "sbverify" "${COMMAND_LOG}"
     [[ "$output" != *"sbverify not available"* ]]
+}
+
+# --- gated Secure Boot helpers -------------------------------------------
+
+_setup_gated_helpers() {
+    _write_mock "sudo" <<'MOCK'
+#!/bin/bash
+echo "sudo $*" >> "${COMMAND_LOG}"
+exec "$@"
+MOCK
+}
+
+@test "secure-boot-status: dispatches to dakota-secure-boot under sudo when installed" {
+    _setup_gated_helpers
+    _extract_recipe "secure-boot-status" "${WORKDIR}/secure-boot-status.sh"
+    _write_mock "dakota-secure-boot" <<'MOCK'
+#!/bin/bash
+echo "dakota-secure-boot $*" >> "${COMMAND_LOG}"
+MOCK
+    _run_recipe "secure-boot-status.sh" \
+        DAKOTA_SECURE_BOOT="${MOCKDIR}/dakota-secure-boot" \
+        UTAH_SECURE_BOOT="${WORKDIR}/absent-utah"
+    [ "$status" -eq 0 ]
+    grep -qx "sudo ${MOCKDIR}/dakota-secure-boot status" "${COMMAND_LOG}"
+    grep -qx "dakota-secure-boot status" "${COMMAND_LOG}"
+}
+
+@test "secure-boot-status: dispatches to utah-secure-boot when dakota helper is absent" {
+    _setup_gated_helpers
+    _extract_recipe "secure-boot-status" "${WORKDIR}/secure-boot-status.sh"
+    _write_mock "utah-secure-boot" <<'MOCK'
+#!/bin/bash
+echo "utah-secure-boot $*" >> "${COMMAND_LOG}"
+MOCK
+    _run_recipe "secure-boot-status.sh" \
+        DAKOTA_SECURE_BOOT="${WORKDIR}/absent-dakota" \
+        UTAH_SECURE_BOOT="${MOCKDIR}/utah-secure-boot"
+    [ "$status" -eq 0 ]
+    grep -qx "utah-secure-boot status" "${COMMAND_LOG}"
+    ! grep -q "^sudo " "${COMMAND_LOG}"
+}
+
+@test "secure-boot-status: fails cleanly when no Secure Boot helper is installed" {
+    _extract_recipe "secure-boot-status" "${WORKDIR}/secure-boot-status.sh"
+    _run_recipe "secure-boot-status.sh" \
+        DAKOTA_SECURE_BOOT="${WORKDIR}/absent-dakota" \
+        UTAH_SECURE_BOOT="${WORKDIR}/absent-utah"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"does not ship a Secure Boot helper"* ]]
+}
+
+@test "check-anticheat: dispatches check to dakota-secure-boot and anticheat to utah-secure-boot" {
+    _extract_recipe "check-anticheat" "${WORKDIR}/check-anticheat.sh"
+    _write_mock "dakota-secure-boot" <<'MOCK'
+#!/bin/bash
+echo "dakota-secure-boot $*" >> "${COMMAND_LOG}"
+MOCK
+    _write_mock "utah-secure-boot" <<'MOCK'
+#!/bin/bash
+echo "utah-secure-boot $*" >> "${COMMAND_LOG}"
+MOCK
+
+    _run_recipe "check-anticheat.sh" \
+        DAKOTA_SECURE_BOOT="${MOCKDIR}/dakota-secure-boot" \
+        UTAH_SECURE_BOOT="${WORKDIR}/absent-utah"
+    [ "$status" -eq 0 ]
+    grep -qx "dakota-secure-boot check" "${COMMAND_LOG}"
+
+    : > "${COMMAND_LOG}"
+    _run_recipe "check-anticheat.sh" \
+        DAKOTA_SECURE_BOOT="${WORKDIR}/absent-dakota" \
+        UTAH_SECURE_BOOT="${MOCKDIR}/utah-secure-boot"
+    [ "$status" -eq 0 ]
+    grep -qx "utah-secure-boot anticheat" "${COMMAND_LOG}"
+}
+
+@test "reseal-tpm-unlock: dispatches to installed helper and fails when absent" {
+    _setup_gated_helpers
+    _extract_recipe "reseal-tpm-unlock" "${WORKDIR}/reseal-tpm-unlock.sh"
+    _write_mock "dakota-secure-boot" <<'MOCK'
+#!/bin/bash
+echo "dakota-secure-boot $*" >> "${COMMAND_LOG}"
+MOCK
+
+    _run_recipe "reseal-tpm-unlock.sh" \
+        DAKOTA_SECURE_BOOT="${MOCKDIR}/dakota-secure-boot" \
+        UTAH_SECURE_BOOT="${WORKDIR}/absent-utah"
+    [ "$status" -eq 0 ]
+    grep -qx "sudo ${MOCKDIR}/dakota-secure-boot reseal" "${COMMAND_LOG}"
+
+    _run_recipe "reseal-tpm-unlock.sh" \
+        DAKOTA_SECURE_BOOT="${WORKDIR}/absent-dakota" \
+        UTAH_SECURE_BOOT="${WORKDIR}/absent-utah"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"does not ship a Secure Boot helper"* ]]
+}
+
+# --- toggle-network-monitoring -------------------------------------------
+
+@test "toggle-network-monitoring: fails cleanly when usr-bin-nethogs.mount is not installed" {
+    _extract_recipe "toggle-network-monitoring" "${WORKDIR}/toggle-network-monitoring.sh"
+    _write_mock "systemctl" <<'MOCK'
+#!/bin/bash
+echo "systemctl $*" >> "${COMMAND_LOG}"
+exit 1
+MOCK
+    _run_recipe "toggle-network-monitoring.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"usr-bin-nethogs.mount"* ]]
+}
+
+@test "toggle-network-monitoring: requires a tty when usr-bin-nethogs.mount exists" {
+    _extract_recipe "toggle-network-monitoring" "${WORKDIR}/toggle-network-monitoring.sh"
+    _write_mock "systemctl" <<'MOCK'
+#!/bin/bash
+echo "systemctl $*" >> "${COMMAND_LOG}"
+[ "$1" = "cat" ] && exit 0
+exit 1
+MOCK
+    _run_recipe "toggle-network-monitoring.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Interactive terminal required"* ]]
+}
+
+# --- kargs ---------------------------------------------------------------
+
+@test "kargs: reads kernel parameters and uses OS name from os-release" {
+    _extract_recipe "kargs" "${WORKDIR}/kargs.sh"
+    printf 'NAME="Utah"\n' > "${WORKDIR}/os-release"
+    printf 'quiet rhgb root=UUID=1234\n' > "${WORKDIR}/cmdline"
+
+    _run_recipe "kargs.sh" \
+        OS_RELEASE_FILE="${WORKDIR}/os-release" \
+        PROC_CMDLINE_FILE="${WORKDIR}/cmdline"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Utah uses bootc"* ]]
+    [[ "$output" == *"root=UUID=1234"* ]]
+}
+
+# --- file-issue / confirm / verify ---------------------------------------
+
+_setup_issue_mocks() {
+    # Replace the simplified jq mock with a jq-compatible python3 shim so
+    # real jq expressions (.["image-name"] // empty, .status.booted...) work.
+    if command -v /usr/bin/jq >/dev/null 2>&1; then
+        ln -sf /usr/bin/jq "${MOCKDIR}/jq"
+    else
+        _write_mock "jq" <<'MOCK'
+#!/usr/bin/env python3
+import json, sys
+expr = sys.argv[-1]
+data = json.load(sys.stdin)
+if 'image-name' in expr:
+    val = data.get('image-name') or ''
+elif 'image-tag' in expr:
+    val = data.get('image-tag') or ''
+elif 'image.image.image' in expr:
+    val = data.get('status', {}).get('booted', {}).get('image', {}).get('image', {}).get('image') or 'unknown'
+elif 'imageDigest' in expr:
+    val = data.get('status', {}).get('booted', {}).get('imageDigest') or 'unknown'
+else:
+    val = ''
+print(val)
+MOCK
+    fi
+    _write_mock "sudo" <<'MOCK'
+#!/bin/bash
+exec "$@"
+MOCK
+    _write_mock "xdg-open" <<'MOCK'
+#!/bin/bash
+echo "xdg-open $*" >> "${COMMAND_LOG}"
+MOCK
+    _write_mock "gum" <<'MOCK'
+#!/bin/bash
+echo "gum $*" >> "${COMMAND_LOG}"
+case "$1" in
+    choose) printf '%s\n' "${MOCK_CHOOSE:-Bug report}" ;;
+    confirm) exit "${MOCK_CONFIRM:-0}" ;;
+esac
+MOCK
+    _write_mock "gh" <<'MOCK'
+#!/bin/bash
+echo "gh $*" >> "${COMMAND_LOG}"
+case "$1 $2" in
+    "auth status") exit "${MOCK_GH_AUTH:-0}" ;;
+    "issue view") printf '%s\n' "${MOCK_ISSUE_VIEW:-}" ;;
+    "issue comment") exit 0 ;;
+esac
+MOCK
+    _write_mock "bootc" <<'MOCK'
+#!/bin/bash
+printf '{"status":{"booted":{"image":{"image":{"image":"ghcr.io/projectbluefin/utah:stable"}},"imageDigest":"sha256:abc123"}}}\n'
+MOCK
+    _write_mock "systemctl" <<'MOCK'
+#!/bin/bash
+exit 0
+MOCK
+    _write_mock "journalctl" <<'MOCK'
+#!/bin/bash
+printf 'error line from /home/alice/file 192.168.1.5\n'
+MOCK
+    export UBLUE_IMAGE_REPO_BIN="${BATS_TEST_DIRNAME}/../system_files/shared/usr/libexec/ublue-image-repo"
+}
+
+@test "file-issue: resolves utah, dakota, and fallback repos through ublue-image-repo" {
+    _setup_issue_mocks
+    _extract_recipe "file-issue" "${WORKDIR}/file-issue.sh"
+
+    printf '{"image-name":"utah-nvidia","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
+    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Bug report"
+    [ "$status" -eq 0 ]
+    grep -qx "xdg-open https://github.com/projectbluefin/utah/issues/new?template=bug-report.yml" "${COMMAND_LOG}"
+
+    : > "${COMMAND_LOG}"
+    printf '{"image-name":"dakota","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Feature request"
+    [ "$status" -eq 0 ]
+    grep -qx "xdg-open https://github.com/projectbluefin/dakota/issues/new?template=feature-request.yml" "${COMMAND_LOG}"
+
+    : > "${COMMAND_LOG}"
+    printf '{"image-name":"bluefin","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Help this project"
+    [ "$status" -eq 0 ]
+    grep -qx "xdg-open https://github.com/projectbluefin/common/issues/new?template=help-this-project.yml" "${COMMAND_LOG}"
+}
+
+@test "confirm: posts confirmation comment to the resolved repository" {
+    _setup_issue_mocks
+    _extract_recipe "confirm" "${WORKDIR}/confirm.sh"
+    printf '{"image-name":"utah","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+    printf 'test-machine-id\n' > "${WORKDIR}/machine-id"
+
+    _run_recipe "confirm.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/machine-id" \
+        ISSUE_NUMBER=777
+    [ "$status" -eq 0 ]
+    grep -q "gh issue comment 777 --repo projectbluefin/utah" "${COMMAND_LOG}"
+}
+
+@test "verify: posts verification comment with redacted journal to resolved repository" {
+    _setup_issue_mocks
+    _extract_recipe "verify" "${WORKDIR}/verify.sh"
+    printf '{"image-name":"dakota-nvidia","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
+    printf 'test-machine-id\n' > "${WORKDIR}/machine-id"
+
+    _run_recipe "verify.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/machine-id" \
+        ISSUE_NUMBER=888 \
+        MOCK_CHOOSE="❌ Still broken" \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    grep -q "gh issue comment 888 --repo projectbluefin/dakota" "${COMMAND_LOG}"
+    [[ "$output" == *"/home/<redacted>/file <ip>"* ]]
 }
