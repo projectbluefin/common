@@ -2,7 +2,7 @@
 Type=Application
 NoDisplay=false
 Terminal=false
-Exec=flatpak run org.gnome.Papers /usr/share/doc/bluefin/bluefin.pdf
+Exec=xdg-open https://docs.projectbluefin.io/
 Icon=ublue-docs
 Name=Documentation
 Name[cs]=Dokumentace
