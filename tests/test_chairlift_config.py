@@ -984,6 +984,16 @@ def test_ask_bluefin_menu_entry_dispatches_via_chairlift_wrapper():
     )
 
 
+def test_documentation_menu_entry_opens_online_docs():
+    """Documentation (slot 10) opens the online docs on every edition, not a
+    local PDF that some editions do not ship. See projectbluefin/common#1818."""
+    entries, _ = _parse_custom_command_menu()
+    label, command, _, enabled = entries[10]
+    assert label == "Documentation"
+    assert command == "xdg-open https://docs.projectbluefin.io/"
+    assert enabled is True
+
+
 def test_ask_bluefin_slot_is_listed_in_command_order():
     """The slot number is part of command-order, or the menu hides the entry."""
     _, order = _parse_custom_command_menu()
