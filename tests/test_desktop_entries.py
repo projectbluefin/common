@@ -31,16 +31,18 @@ def test_string_list_keys_end_with_semicolon():
     assert not problems, "string lists must end with ';':\n" + "\n".join(problems)
 
 
-def test_documentation_launcher_grants_doc_dir_access():
+def test_documentation_launcher_forwards_bundled_pdf():
     """Papers ships as a Flatpak whose sandbox cannot see the host's
-    /usr/share/doc (Flathub finish-args grant only home, /media and
-    /run/media read-only), so the launcher must grant read-only access to
-    Bluefin's bundled PDF or it opens nothing. Dakota patches the same
-    --filesystem override into its builds (elements/bluefin/common.bst)."""
+    /usr/share/doc, and flatpak rejects --filesystem grants under /usr
+    ("Path /usr is reserved by Flatpak", common/flatpak-exports.c
+    dont_export_in[]). With --file-forwarding and @@ markers, flatpak run
+    exports just the bundled PDF through the document portal, so the
+    launcher opens the offline manual. See projectbluefin/common#1848."""
     entry = ROOT / "system_files/bluefin/usr/share/applications/documentation.desktop"
     exec_line = next(
         line
         for line in entry.read_text(encoding="utf-8").splitlines()
         if line.startswith("Exec=")
     )
-    assert "--filesystem=/usr/share/doc/bluefin:ro" in exec_line, exec_line
+    assert "--file-forwarding" in exec_line, exec_line
+    assert "@@ /usr/share/doc/bluefin/bluefin.pdf @@" in exec_line, exec_line
