@@ -38,7 +38,7 @@ def test_documentation_launcher_forwards_bundled_pdf():
     dont_export_in[]). With --file-forwarding and @@ markers, flatpak run
     exports just the bundled PDF through the document portal, so the
     launcher opens the offline manual. See projectbluefin/common#1848."""
-    entry = ROOT / "system_files/bluefin/usr/share/applications/documentation.desktop"
+    entry = ROOT / "system_files/classic/usr/share/applications/documentation.desktop"
     exec_line = next(
         line
         for line in entry.read_text(encoding="utf-8").splitlines()
