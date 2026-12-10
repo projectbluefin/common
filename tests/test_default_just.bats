@@ -103,6 +103,7 @@ _run_script() {
         STUB_BIN="${WORKDIR}/bin" \
         NO_COLOR="${NO_COLOR_VALUE:-}" \
         DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT_VALUE:-${WORKDIR}/no-such-dakota-secure-boot}" \
+        UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT_VALUE:-${WORKDIR}/no-such-utah-secure-boot}" \
         /usr/bin/bash "$1"
 }
 
@@ -269,6 +270,22 @@ sys.exit(os.waitstatus_to_exitcode(status))
     run grep -Fq "dakota-secure-boot enroll" <<< "$(_calls)"
     [ "${status}" -eq 0 ]
     run grep -q "mokutil" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
+}
+
+@test "enroll-secure-boot-key: refuses on Utah instead of importing the akmods key" {
+    _extract_recipe enroll-secure-boot-key > "${WORKDIR}/enroll.sh"
+    _write_stub utah-secure-boot
+
+    UTAH_SECURE_BOOT_VALUE="${WORKDIR}/bin/utah-secure-boot" \
+        _run_script "${WORKDIR}/enroll.sh"
+
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"There is no Utah Secure Boot key to enroll"* ]]
+    [[ "${output}" == *"ujust secure-boot-status"* ]]
+    run grep -q "mokutil" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
+    run grep -q "utah-secure-boot" <<< "$(_calls)"
     [ "${status}" -ne 0 ]
 }
 

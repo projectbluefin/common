@@ -304,6 +304,11 @@ file-issue:
         Help*)    URL="https://github.com/${REPO}/issues/new?template=help-this-project.yml" ;;
         *)        exit 0 ;;
     esac
+    # projectbluefin/utah has no .github/ISSUE_TEMPLATE, so a ?template= link
+    # opens a broken form there; send Utah users to the plain new-issue page.
+    case "${REPO}" in
+        projectbluefin/utah) URL="${URL%%\?*}" ;;
+    esac
     echo "Opening: ${URL}"
     xdg-open "${URL}" 2>/dev/null || echo "Could not open browser. Visit: ${URL}"
 
