@@ -1,7 +1,7 @@
 ---
 name: ci-pitfalls
-version: "1.2"
-last_updated: "2026-10-12"
+version: "1.3"
+last_updated: "2026-12-10"
 id: ci-pitfalls
 one_line_purpose: Diagnose CI gotchas and silent workflow failures across repos.
 entry_point: docs/skills/ci-pitfalls/SKILL.md
@@ -99,6 +99,12 @@ ejects the PR and rebuilds the group, so flaky network calls multiply.
   rate-limit 403s, and also connection errors (`URLError`,
   `RemoteDisconnected`, timeouts). After retries it reports the ref as
   unverified instead of failing; only a definite missing tag fails.
+- **Code-scanning uploads.** `build.yml` runs `bootc-build/scan-image`,
+  which uploads SARIF with the installation token. A 429 there failed the
+  required Build check on every open PR (#1878). The scan step may fail
+  without failing the job, and a follow-up step fails only when
+  `trivy-results.json` is missing, so a scan that produced no results
+  still fails closed.
 
 Classify a red merge-group check by its log before re-queueing. An
 infrastructure failure gets a re-run of the failed job, not a code change.
