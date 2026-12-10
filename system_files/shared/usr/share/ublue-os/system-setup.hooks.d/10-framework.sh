@@ -38,9 +38,10 @@ if [[ "$VEN_ID" == "Framework" && "$SYS_ID" == "Laptop 13 ("* ]]; then
     # are upstream and current Framework docs no longer recommend alsa.conf).
     # The forced index=1,0 slot order collides with other sound cards (e.g.
     # snd_pcsp on dakota takes slot 0), causing snd_hda_intel to fail probing.
-    # Remove the file if a previous version of this script left it.
+    # Remove the file only if it holds the line a previous version of this
+    # script wrote; leave a hand-written alsa.conf alone.
     if [[ "AuthenticAMD" == "$CPU_VENDOR" ]]; then
-        if [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
+        if grep -qxF 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' "${SYSROOT}/etc/modprobe.d/alsa.conf" 2>/dev/null; then
             echo "Removing obsolete 3.5mm audio jack fix"
             rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
         fi

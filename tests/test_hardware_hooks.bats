@@ -129,11 +129,24 @@ EOF
     echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
     printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
     echo "ID=fedora" > "${WORKDIR}/etc/os-release"
-    echo "# old fix" > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+    echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
+        > "${WORKDIR}/etc/modprobe.d/alsa.conf"
 
     run bash "${FRAMEWORK_HOOK}"
     [ "${status}" -eq 0 ]
     [ ! -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
+}
+
+@test "10-framework: keeps a hand-written alsa.conf on Framework 13 AMD" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
+    echo "ID=fedora" > "${WORKDIR}/etc/os-release"
+    echo 'options snd-hda-intel model=headset-mic' > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
 }
 
 @test "10-framework: removes alsa.conf on Framework 13 AMD dakota" {
