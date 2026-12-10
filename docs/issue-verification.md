@@ -1,5 +1,11 @@
 # Bug-fix verification
 
+> **Preview only.** The lifecycle bot currently runs read-only (`apply: false`
+> in `.github/workflows/issue-lifecycle.yml`): it does not add or remove labels,
+> post comments or close issues yet. Until a maintainer enables it, replies
+> below have no automatic effect and a maintainer acts on them by hand. Remove
+> this note in the change that turns `apply` on.
+
 When a maintainer accepts a bug report and the fix merges, the shared
 verify-after-ship lifecycle tracks delivery and asks the reporter to confirm.
 It manages only two labels: `awaiting-release` and `needs-verification`. Prow
