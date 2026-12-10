@@ -1,6 +1,6 @@
 # OEM Hardware Hooks — Hook Patterns and Migration Guide
 
-Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; kernel-aware modprobe fixes; colormgr subcommands.
+Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; retiring obsolete hardware workarounds; colormgr subcommands.
 
 ---
 
@@ -74,30 +74,11 @@ Confirm the exact path before filing the cleanup issue.
 
 ---
 
-## Kernel-aware modprobe fixes
+## Retiring obsolete hardware workarounds
 
-Some hardware workarounds are kernel-specific. Always check `/etc/os-release` before applying or removing modprobe flags.
-Common ships to three kernels — Fedora (bluefin), CentOS/RHEL (bluefin-lts) and GNOME OS (dakota) — so match the
-kernel that **needs** the flag, never "not Fedora":
+When retiring a hardware workaround in a versioned hook, keep an explicit cleanup step (such as `rm -f` on the file or `rpm-ostree kargs --delete-if-present`) for machines that already ran an earlier version, and bump the hook's `version-script-check`/`version-script-commit` version so existing machines re-run once and clean up.
 
-```bash
-if ( . /etc/os-release 2>/dev/null && [[ " ${ID:-} ${ID_LIKE:-} " =~ \ (rhel|centos)\  ]] ); then
-    # CentOS/RHEL kernel (bluefin-lts) — flag still needed
-else
-    # Fedora or GNOME OS kernel — remove the flag if a previous version wrote it
-fi
-```
-
-Note CentOS Stream sets `ID_LIKE="rhel fedora"`, so `ID_LIKE` containing `fedora` does not mean a Fedora kernel.
-
-**Example:** AMD Framework 13 audio jack (`/etc/modprobe.d/alsa.conf`):
-- CentOS/RHEL kernel (bluefin-lts): still requires `options snd-hda-intel index=1,0 model=auto,dell-headset-multi`
-- Fedora kernel: handles natively → remove the file if it exists
-- GNOME OS kernel (dakota): must not have it. Dakota builds `snd_pcsp`, which takes card slot 0, so the forced
-  `index=1,0` leaves `snd_hda_intel` with `cannot find the slot for index 0` and no analog card (projectbluefin/common#1873).
-
-When changing which systems a hook applies a file to, bump the hook's `version-script-check`/`version-script-commit`
-version so machines that already ran it re-run once and get cleaned up.
+For example, `10-framework.sh` previously wrote `/etc/modprobe.d/alsa.conf` (`options snd-hda-intel index=1,0 model=auto,dell-headset-multi`) for AMD Framework 13. Modern kernels include native Realtek ALC295 quirks, and on kernels with `snd_pcsp` (such as Dakota) the forced `index=1,0` collides with slot 0 and prevents `snd_hda_intel` from probing (projectbluefin/common#1873). Removing the file unconditionally and bumping the hook version cleans up affected systems on the next boot.
 
 ---
 

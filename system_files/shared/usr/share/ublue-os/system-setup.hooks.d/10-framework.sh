@@ -34,24 +34,14 @@ fi
 if [[ "$VEN_ID" == "Framework" && "$SYS_ID" == "Laptop 13 ("* ]]; then
     echo "Framework Laptop 13 detected"
 
-    # 3.5mm audio jack fix: only the CentOS/RHEL kernel (bluefin-lts) still needs it
-    #   on AMD Framework 13. Ensure the file is present there.
-    # Every other kernel (Fedora for bluefin, GNOME OS for dakota) must not have it:
-    #   the forced index=1,0 slot order collides with other sound cards (dakota builds
-    #   snd_pcsp, which takes slot 0), the analog card then fails to probe and the
-    #   laptop has no sound device. Remove the file if a previous version left it.
+    # 3.5mm audio jack fix: obsolete on modern kernels (native ALC295 quirks
+    # are upstream and current Framework docs no longer recommend alsa.conf).
+    # The forced index=1,0 slot order collides with other sound cards (e.g.
+    # snd_pcsp on dakota takes slot 0), causing snd_hda_intel to fail probing.
+    # Remove the file if a previous version of this script left it.
     if [[ "AuthenticAMD" == "$CPU_VENDOR" ]]; then
-        if (
-            . "${SYSROOT}/etc/os-release" 2>/dev/null &&
-                [[ " ${ID:-} ${ID_LIKE:-} " =~ \ (rhel|centos)\  ]]
-        ); then
-            if [[ ! -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-                echo "Applying 3.5mm audio jack fix for CentOS/RHEL kernel"
-                echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
-                    > "${SYSROOT}/etc/modprobe.d/alsa.conf"
-            fi
-        elif [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-            echo "Removing 3.5mm audio jack fix (only the CentOS/RHEL kernel needs it)"
+        if [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
+            echo "Removing obsolete 3.5mm audio jack fix"
             rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
         fi
     fi
