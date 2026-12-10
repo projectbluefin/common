@@ -164,17 +164,19 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Require CVE scan results
-        # scan-image fails closed when Trivy produces no results: CVE status is then
-        # UNKNOWN, not clean. Keep that fatal while tolerating the SARIF upload
-        # failure above by checking the results the scan is required to produce.
+        # scan-image fails closed when Trivy produces no results or an unparsable
+        # report: CVE status is then UNKNOWN, not clean. The action writes
+        # scan-image-critical-findings.json only after it parses trivy-results.json,
+        # so require both files to keep that fatal while tolerating the SARIF upload
+        # failure above.
         if: env.BUILD_REQUIRED == 'true' && github.event_name != 'merge_group'
         shell: bash
         env:
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
         run: |
           set -euo pipefail
-          if [[ ! -s trivy-results.json ]]; then
-            echo "::error::Trivy produced no trivy-results.json (scan step outcome: ${SCAN_OUTCOME}). CVE status is UNKNOWN, not clean."
+          if [[ ! -s trivy-results.json || ! -s scan-image-critical-findings.json ]]; then
+            echo "::error::Trivy results missing or unparseable (scan step outcome: ${SCAN_OUTCOME}). CVE status is UNKNOWN, not clean."
             exit 1
           fi
 

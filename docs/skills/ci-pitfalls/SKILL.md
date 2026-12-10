@@ -102,8 +102,9 @@ ejects the PR and rebuilds the group, so flaky network calls multiply.
 - **Code-scanning uploads.** `build.yml` runs `bootc-build/scan-image`,
   which uploads SARIF with the installation token. A 429 there failed the
   required Build check on every open PR (#1878). The scan step may fail
-  without failing the job, and a follow-up step fails only when
-  `trivy-results.json` is missing, so a scan that produced no results
+  without failing the job, and a follow-up step fails unless the action
+  both wrote `trivy-results.json` and parsed it into
+  `scan-image-critical-findings.json`, so a crash or an unparsable report
   still fails closed.
 
 Classify a red merge-group check by its log before re-queueing. An
