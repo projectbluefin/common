@@ -1,6 +1,6 @@
 # OEM Hardware Hooks — Hook Patterns and Migration Guide
 
-Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; kernel-aware modprobe fixes; colormgr subcommands.
+Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from downstream to common; retiring obsolete hardware workarounds; colormgr subcommands.
 
 ---
 
@@ -67,6 +67,14 @@ commit.
 5. Open a PR in common
 6. After common ships, file a follow-up issue in the downstream repo
    (`dakota` or `utah`) to delete the original if applicable
+
+---
+
+## Retiring obsolete hardware workarounds
+
+When retiring a hardware workaround in a versioned hook, keep an explicit cleanup step (such as `rm -f` on the file or `rpm-ostree kargs --delete-if-present`) for machines that already ran an earlier version, and bump the hook's `version-script-check`/`version-script-commit` version so existing machines re-run once and clean up.
+
+For example, `10-framework.sh` previously wrote `/etc/modprobe.d/alsa.conf` (`options snd-hda-intel index=1,0 model=auto,dell-headset-multi`) for AMD Framework 13. Modern kernels include native Realtek ALC295 quirks, and on kernels with `snd_pcsp` (such as Dakota) the forced `index=1,0` collides with slot 0 and prevents `snd_hda_intel` from probing (projectbluefin/common#1873). Removing the file when it still holds that exact line (a hand-written `alsa.conf` is kept) and bumping the hook version cleans up affected systems on the next boot.
 
 ---
 
