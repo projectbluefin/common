@@ -128,6 +128,11 @@ assert c["checks"]["hardware"] == {
     [ "$(rule_result uupd.service 1 1 0 org.freedesktop.systemd1.reload-daemon)" = NOT_HANDLED ]
 }
 
+# An edition that ships its own /etc/polkit-1/rules.d/uupd.rules (Dakota's
+# dakota-config-uupd does today) shadows this rule, because polkit loads the
+# /etc copy when both directories hold the same basename. This test covers
+# Common's tree only; whether an image ships such a copy is that edition's
+# contract test to assert.
 @test "polkit rule is not shipped under /etc" {
     [ ! -e "${SHARED}/etc/polkit-1/rules.d/uupd.rules" ]
 }
