@@ -32,6 +32,26 @@ check_luks_device() {
     find "${DEV_DIR}" -iname "${uuid:-INVALIDINVALID}" | grep -qF "${uuid}"
 }
 
+# Print the LUKS device under the mounted root filesystem, or nothing.
+# Used when the kernel command line names no LUKS device: Dakota's installer
+# lets the initramfs find the encrypted root by GPT partition type, so there is
+# no rd.luks.* argument to read. /sysroot comes first because on ostree/bootc
+# systems / is a composefs or overlay mount with no block device under it.
+find_root_luks_device() {
+    local mountpoint source
+    for mountpoint in /sysroot /; do
+        source="$(findmnt -nvo SOURCE "${mountpoint}" 2>/dev/null)" || continue
+        [[ "${source}" == /dev/* ]] || continue
+        # -s lists the device, then its parents. The LUKS partition is the
+        # parent of the first dm-crypt mapping. TYPE comes from sysfs, unlike
+        # FSTYPE, which needs the udev database.
+        lsblk -nrpso PATH,TYPE "${source}" 2>/dev/null \
+            | awk 'prev == "crypt" { print $1; exit } { prev = $2 }' \
+            | grep . && return 0
+    done
+    return 1
+}
+
 # Only run when executed directly; sourcing this file loads only functions.
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     gum confirm --affirmative="Enable" --negative="Disable" "Toggle TPM2 auto-unlock"
@@ -44,9 +64,14 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     esac
 
     RD_LUKS_UUID="$(get_luks_uuid)"
-    CRYPT_DISK="$(resolve_crypt_disk "${RD_LUKS_UUID}")"
+    CRYPT_DISK=""
+    if [[ -n "${RD_LUKS_UUID}" ]] && check_luks_device "${RD_LUKS_UUID}"; then
+        CRYPT_DISK="$(resolve_crypt_disk "${RD_LUKS_UUID}")"
+    else
+        CRYPT_DISK="$(find_root_luks_device)"
+    fi
 
-    if ! check_luks_device "${RD_LUKS_UUID}"; then
+    if [[ -z "${CRYPT_DISK}" ]]; then
         echo "Could not find LUKS device used to boot system on system mount table. Is your drive encrypted?"
         exit 1
     fi

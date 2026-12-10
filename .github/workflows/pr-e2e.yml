@@ -88,13 +88,7 @@ jobs:
 
           RUN rsync -a /tmp/system_files/shared/ / && \
               rsync -a /tmp/system_files/bluefin/ / && \
-              rm -f /usr/bin/rechunker-group-fix \
-                    /usr/lib/systemd/system/rechunker-group-fix.service \
-                    /usr/lib/systemd/system-preset/00-rechunker-group-fix.preset \
-                    /etc/profile.d/umotd.sh \
-                    /usr/share/applications/system-update.desktop \
-                    /usr/share/applications/discourse.desktop \
-                    /usr/share/applications/documentation.desktop && \
+              rm -f /etc/profile.d/umotd.sh && \
               glib-compile-schemas /usr/share/glib-2.0/schemas && \
               rm -rf /tmp/system_files
           EOF
