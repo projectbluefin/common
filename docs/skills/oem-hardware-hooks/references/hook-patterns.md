@@ -65,32 +65,8 @@ commit.
 4. If the hook depends on icon SVGs, copy them to
    `system_files/shared/usr/share/icons/hicolor/scalable/actions/`
 5. Open a PR in common
-6. After common ships, file a follow-up issue in `projectbluefin/bluefin`
-   (and `bluefin-lts` if applicable) to delete the originals
-
-**Check bluefin-lts path structure** — it uses `system_files/usr/share/...`
-(no `shared/` prefix), unlike bluefin's `system_files/shared/usr/share/...`.
-Confirm the exact path before filing the cleanup issue.
-
----
-
-## Kernel-aware modprobe fixes
-
-Some hardware workarounds are kernel-specific. Always check `/etc/os-release` before applying or removing modprobe flags:
-
-```bash
-if grep -q "^ID=fedora" /etc/os-release 2>/dev/null; then
-    # Fedora kernel — native support, remove obsolete flag
-else
-    # Non-Fedora kernel (e.g. bluefin-lts on CentOS/RHEL) — flag still needed
-fi
-```
-
-**Example:** AMD Framework 13 audio jack (`/etc/modprobe.d/alsa.conf`):
-- Fedora kernel: handles natively → remove the file if it exists
-- CentOS/RHEL kernel (bluefin-lts): still requires `options snd-hda-intel index=1,0 model=auto,dell-headset-multi`
-
-Without this check, a common hook that removes the file will break AMD Framework 13 audio on bluefin-lts.
+6. After common ships, file a follow-up issue in the downstream repo
+   (`dakota` or `utah`) to delete the original if applicable
 
 ---
 

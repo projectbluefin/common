@@ -29,8 +29,6 @@ jobs:
 
 **Symptom:** The reusable job shows `startup_failure` with no further error output. Check the caller's `permissions:` block first — it is the most common root cause.
 
-*Observed: caused `startup_failure` on every bluefin-lts promote push until fixed in bluefin-lts #162.*
-
 ---
 
 ## workflow_run trigger — exact workflow name matching
@@ -38,16 +36,16 @@ jobs:
 `workflow_run` triggers match on the **exact `name:` field** of the target workflow YAML file, not the filename. If the name drifts between repos or variants, the trigger silently never fires.
 
 ```yaml
-# WRONG — watches "Build Bluefin LTS" but the HWE image is built by "Build Bluefin LTS HWE"
+# WRONG — watches a generic build name when the variant is built by a specific workflow
 on:
   workflow_run:
-    workflows: ["Build Bluefin LTS"]
+    workflows: ["Build Image"]
     types: [completed]
 
 # CORRECT — watch the workflow that actually produces the artifact you're testing
 on:
   workflow_run:
-    workflows: ["Build Bluefin LTS HWE"]
+    workflows: ["Build Variant Image"]
     types: [completed]
 ```
 
@@ -55,8 +53,6 @@ on:
 1. Open the target workflow YAML and read the top-level `name:` field
 2. Confirm that workflow actually produces the artifact you're gating on
 3. Check: does the triggering workflow run on the branch you expect?
-
-*Observed: bluefin-lts post-merge-e2e was watching `Build Bluefin LTS` but testing the HWE image (produced by `Build Bluefin LTS HWE`) — gate always skipped. Fixed in bluefin-lts #163.*
 
 ---
 

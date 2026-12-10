@@ -354,10 +354,9 @@ Capturing these belongs in the report app's opt-in diagnostics
 When adding a package that spans multiple repos, merge in this order:
 
 1. `projectbluefin/common` — add/remove from `preinstall.d/system-cli.Brewfile`
-2. `projectbluefin/bluefin` — remove the RPM from `03-packages.sh`
-3. `projectbluefin/bluefin-lts` — remove from `build_scripts/packages/base.toml`
-4. `projectbluefin/dakota` — remove the `.bst` element from `elements/bluefin/`
+2. `projectbluefin/dakota` — remove the `.bst` element from `elements/bluefin/`
    and its entry from `elements/bluefin/deps.bst`
+3. `projectbluefin/utah` — remove any corresponding downstream package if present
 
 The common PR must land first — downstream PRs depend on the service being
 present in the image they consume.

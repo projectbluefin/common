@@ -16,7 +16,7 @@ The maintainers acknowledge reports within 48 hours and aim to assess them withi
 
 ## Scope
 
-This repository is the shared OCI layer consumed by all Bluefin image variants (`bluefin`, `bluefin-lts`, `dakota`).
+This repository is the shared OCI layer consumed by Bluefin image variants (`dakota`, `utah`).
 
 In scope:
 - Shared system configurations under `system_files/`
@@ -25,7 +25,7 @@ In scope:
 - Package verification and repository trust configurations
 
 Out of scope:
-- Vulnerabilities in upstream Fedora/CentOS packages (report to upstream maintainers)
+- Vulnerabilities in upstream Fedora packages (report to upstream maintainers)
 - Third-party Flatpaks or Homebrew formulae unless introduced by Bluefin packaging
 
 ## GitHub Actions Security Baseline

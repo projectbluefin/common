@@ -141,4 +141,4 @@ systems still get the file, and repeated logins safely refresh it.
 
 ## Known gaps (tracking issues)
 
-- `20-framework.sh` in `projectbluefin/bluefin` is superseded by `20-oem-brew.sh` in common — file a cleanup issue in bluefin to delete it after common ships.
+- Vendor-specific legacy framework hooks in downstream repos are superseded by `20-oem-brew.sh` in common — file a cleanup issue in the downstream repo if an obsolete hook remains.

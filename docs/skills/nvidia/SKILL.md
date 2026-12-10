@@ -22,7 +22,7 @@ metadata:
 
 ## When to Use
 
-- Modifying nvidia build scripts in `bluefin`, `bluefin-lts`, or `dakota`
+- Modifying nvidia build scripts or elements in `dakota` or `utah`
 - Updating NVIDIA driver or container toolkit versions
 - Debugging flatpak GPU access or CDI spec generation failures
 - Adding new nvidia-related services or presets
@@ -34,13 +34,11 @@ metadata:
 
 ---
 
-## The three repos and their nvidia stacks
+## Downstream repos and their nvidia stacks
 
 | Repo | Base OS | Driver source | NCT installed | CDI preset |
 |---|---|---|---|---|
 | `projectbluefin/common` | shared overlay | — | — | ❌ none |
-| `projectbluefin/bluefin` | Fedora | `ublue-os/akmods-nvidia-open` OCI | ✅ (build script) | ❌ none in either repo |
-| `projectbluefin/bluefin-lts` | CentOS Stream 10 | `ublue-os/akmods-nvidia-open` OCI | ✅ (nvidia build overlay) | ✅ `system_files_overrides/nvidia/…/80-nvidia-container-toolkit.preset` |
 | `projectbluefin/dakota` | GNOME OS (BST) | `.run` installer, open kmod | ✅ (built from source) | ✅ `elements/bluefin-nvidia/nvidia-container-toolkit-preset.bst` |
 
 **dakota is the reference implementation.** When in doubt about the correct approach for
@@ -128,5 +126,5 @@ Before closing any nvidia-related PR:
 
 | Reference | Description |
 |---|---|
-| [`references/architecture.md`](references/architecture.md) | CDI architecture detail; what not to install; rootless config; SELinux notes; per-repo code locations (common, bluefin, bluefin-lts, dakota) |
+| [`references/architecture.md`](references/architecture.md) | CDI architecture detail; what not to install; rootless config; SELinux notes; per-repo code locations (common, dakota) |
 | [`references/ngc-containers.md`](references/ngc-containers.md) | NGC container ecosystem; key containers table; distrobox path; updating driver or toolkit versions |

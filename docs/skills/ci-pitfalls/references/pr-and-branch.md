@@ -8,13 +8,13 @@ Part of [ci-pitfalls](../SKILL.md) — branch-from-target rule, bulk SHA bump re
 
 Every projectbluefin repo runs a merge queue. A PR with merge conflicts or a dirty diff **cannot enter the queue** and stalls work for everyone on that branch.
 
-**Root cause of dirty diffs:** Creating a branch from `main` when the PR targets `testing`. The `testing` branch in `bluefin`, `bluefin-lts`, and `dakota` accumulates CI and release-pipeline commits that never land on `main`. A branch created from `main` is missing those commits — the PR diff shows them all as "deleted".
+**Root cause of dirty diffs:** Creating a branch from `main` when the PR targets `testing`. The `testing` branch in `dakota` and `utah` accumulates CI and release-pipeline commits that never land on `main`. A branch created from `main` is missing those commits — the PR diff shows them all as "deleted".
 
 ### Branch targets
 
 | Repo | PR targets | Branch FROM |
 |---|---|---|
-| `bluefin`, `bluefin-lts`, `dakota` | `testing` | `testing` |
+| `dakota`, `utah` | `testing` | `testing` |
 | `common`, `actions`, `knuckle` | `main` | `main` |
 
 ### Mandatory pre-open gate (every PR)
@@ -93,7 +93,7 @@ If any non-`projectbluefin/actions` lines appear, restore their original SHAs.
 Any PR to `projectbluefin/actions` that modifies an action or reusable workflow (`reusable-*.yml`, composite action `action.yml`) triggers the **Consumer Validation** CI check. The PR body must contain exactly these three lines:
 
 ```
-Consumer PR: https://github.com/projectbluefin/{bluefin|bluefin-lts|dakota}/pull/{N}
+Consumer PR: https://github.com/projectbluefin/{dakota|utah}/pull/{N}
 Consumer CI run: https://github.com/projectbluefin/{repo}/actions/runs/{N}
 Out-of-org consumer impact: {explanation or "N/A"}
 ```
@@ -105,13 +105,13 @@ The `check-consumer-contract.yml` regex matches `^Consumer PR:` **literally** (c
 ```markdown
 # WRONG — regex does not match a heading; check silently fails
 ## Consumer PR
-https://github.com/projectbluefin/bluefin/pull/N
+https://github.com/projectbluefin/dakota/pull/N
 
 # CORRECT — colon format on one line
-Consumer PR: https://github.com/projectbluefin/bluefin/pull/N
-Consumer CI run: https://github.com/projectbluefin/bluefin/actions/runs/N
+Consumer PR: https://github.com/projectbluefin/dakota/pull/N
+Consumer CI run: https://github.com/projectbluefin/dakota/actions/runs/N
 ```
 
-Same rule applies to `Consumer CI run:`. The CI run URL must point to a **passing** run in the consumer repo (bluefin, bluefin-lts, or dakota) that exercises the changed action.
+Same rule applies to `Consumer CI run:`. The CI run URL must point to a **passing** run in the consumer repo (`dakota` or `utah`) that exercises the changed action.
 
 Leaving these lines blank or using placeholder text (`TODO`, `TBD`, `<!-- ...-->`) fails the check. The CI error is: `Consumer validation evidence is required for action or reusable workflow changes. See docs/skills/consumer-validation.md.`
