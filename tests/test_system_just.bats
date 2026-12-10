@@ -507,7 +507,8 @@ MOCK
     printf '{"image-name":"utah-nvidia","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
     _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Bug report"
     [ "$status" -eq 0 ]
-    grep -qx "xdg-open https://github.com/projectbluefin/utah/issues/new?template=bug-report.yml" "${COMMAND_LOG}"
+    # projectbluefin/utah has no issue templates: plain new-issue page, no ?template=.
+    grep -qx "xdg-open https://github.com/projectbluefin/utah/issues/new" "${COMMAND_LOG}"
 
     : > "${COMMAND_LOG}"
     printf '{"image-name":"dakota","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
