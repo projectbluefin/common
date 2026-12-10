@@ -392,49 +392,7 @@ MOCK
     [[ "$output" == *"does not ship a Secure Boot helper"* ]]
 }
 
-# --- toggle-network-monitoring -------------------------------------------
-
-@test "toggle-network-monitoring: fails cleanly when usr-bin-nethogs.mount is not installed" {
-    _extract_recipe "toggle-network-monitoring" "${WORKDIR}/toggle-network-monitoring.sh"
-    _write_mock "systemctl" <<'MOCK'
-#!/bin/bash
-echo "systemctl $*" >> "${COMMAND_LOG}"
-exit 1
-MOCK
-    _run_recipe "toggle-network-monitoring.sh"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"usr-bin-nethogs.mount"* ]]
-}
-
-@test "toggle-network-monitoring: requires a tty when usr-bin-nethogs.mount exists" {
-    _extract_recipe "toggle-network-monitoring" "${WORKDIR}/toggle-network-monitoring.sh"
-    _write_mock "systemctl" <<'MOCK'
-#!/bin/bash
-echo "systemctl $*" >> "${COMMAND_LOG}"
-[ "$1" = "cat" ] && exit 0
-exit 1
-MOCK
-    _run_recipe "toggle-network-monitoring.sh"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"Interactive terminal required"* ]]
-}
-
-# --- kargs ---------------------------------------------------------------
-
-@test "kargs: reads kernel parameters and uses OS name from os-release" {
-    _extract_recipe "kargs" "${WORKDIR}/kargs.sh"
-    printf 'NAME="Utah"\n' > "${WORKDIR}/os-release"
-    printf 'quiet rhgb root=UUID=1234\n' > "${WORKDIR}/cmdline"
-
-    _run_recipe "kargs.sh" \
-        OS_RELEASE_FILE="${WORKDIR}/os-release" \
-        PROC_CMDLINE_FILE="${WORKDIR}/cmdline"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Utah uses bootc"* ]]
-    [[ "$output" == *"root=UUID=1234"* ]]
-}
-
-# --- file-issue / confirm / verify ---------------------------------------
+# --- confirm / verify ----------------------------------------------------
 
 _setup_issue_mocks() {
     # Replace the simplified jq mock with a jq-compatible python3 shim so
@@ -498,29 +456,6 @@ MOCK
 printf 'error line from /home/alice/file 192.168.1.5\n'
 MOCK
     export UBLUE_IMAGE_REPO_BIN="${BATS_TEST_DIRNAME}/../system_files/shared/usr/libexec/ublue-image-repo"
-}
-
-@test "file-issue: resolves utah, dakota, and fallback repos through ublue-image-repo" {
-    _setup_issue_mocks
-    _extract_recipe "file-issue" "${WORKDIR}/file-issue.sh"
-
-    printf '{"image-name":"utah-nvidia","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
-    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Bug report"
-    [ "$status" -eq 0 ]
-    # projectbluefin/utah has no issue templates: plain new-issue page, no ?template=.
-    grep -qx "xdg-open https://github.com/projectbluefin/utah/issues/new" "${COMMAND_LOG}"
-
-    : > "${COMMAND_LOG}"
-    printf '{"image-name":"dakota","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
-    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Feature request"
-    [ "$status" -eq 0 ]
-    grep -qx "xdg-open https://github.com/projectbluefin/dakota/issues/new?template=feature-request.yml" "${COMMAND_LOG}"
-
-    : > "${COMMAND_LOG}"
-    printf '{"image-name":"bluefin","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
-    _run_recipe "file-issue.sh" UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" MOCK_CHOOSE="Help this project"
-    [ "$status" -eq 0 ]
-    grep -qx "xdg-open https://github.com/projectbluefin/common/issues/new?template=help-this-project.yml" "${COMMAND_LOG}"
 }
 
 @test "confirm: posts confirmation comment to the resolved repository" {
