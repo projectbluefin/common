@@ -23,3 +23,6 @@ rules:
       # code; the reusable workflow only checks out cncf/prow-github-actions.
       - prow.yml:15 # issue_comment
       - prow.yml:20 # pull_request_target
+      # Issue lifecycle: comments only re-run the label reconcile. The reusable
+      # workflow checks out the default branch, never pull request code.
+      - issue-lifecycle.yml:10 # issue_comment

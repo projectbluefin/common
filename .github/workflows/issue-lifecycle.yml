@@ -1,0 +1,33 @@
+name: Common issue lifecycle
+
+# Verify-after-ship only: this workflow manages awaiting-release and
+# needs-verification. Prow owns triage, kind and every other label.
+# Read-only for now: apply is false, so it only previews. Enabling writes is a
+# separate maintainer decision.
+on:
+  issues:
+    types: [reopened, edited, labeled, unlabeled]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the reviewed preview (false reads only)
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  reconcile:
+    if: github.repository == 'projectbluefin/common'
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: write
+    uses: projectbluefin/actions/.github/workflows/reusable-issue-lifecycle.yml@295e92afb77a6a2ba91bc2b0d6d7858962adaefc # v1
+    with:
+      apply: false
