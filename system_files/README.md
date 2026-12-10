@@ -19,13 +19,6 @@ Applied only to the **Bluefin GNOME desktop** variants. Contains:
 
 **Rule:** A file goes in `bluefin/` if it is specific to the GNOME desktop, Bluefin product identity, or has no meaning on headless or non-GNOME variants.
 
-### `classic/`
-Files only the classic Bluefin and Bluefin LTS images used. No current consumer copies this tree: Dakota, Utah and other images built from Common copy only `shared/` and `bluefin/`. Classic Bluefin and Bluefin LTS vendor Common into their own repositories since 2026-11-16. Contains:
-- `rechunker-group-fix` (script, service and preset), a migration aid for rebases from legacy-rechunk images
-- the System Update, Community and Documentation launchers, which duplicate Control Center on Dakota and Utah
-
-**Rule:** A file goes in `classic/` if it is needed only when rebasing from or running a classic image, and Dakota and Utah would otherwise delete it.
-
 ### `nvidia/`
 Applied to the **NVIDIA GPU** image variant. Contains only NVIDIA-specific runtime configuration.
 
