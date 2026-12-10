@@ -76,21 +76,28 @@ Confirm the exact path before filing the cleanup issue.
 
 ## Kernel-aware modprobe fixes
 
-Some hardware workarounds are kernel-specific. Always check `/etc/os-release` before applying or removing modprobe flags:
+Some hardware workarounds are kernel-specific. Always check `/etc/os-release` before applying or removing modprobe flags.
+Common ships to three kernels — Fedora (bluefin), CentOS/RHEL (bluefin-lts) and GNOME OS (dakota) — so match the
+kernel that **needs** the flag, never "not Fedora":
 
 ```bash
-if grep -q "^ID=fedora" /etc/os-release 2>/dev/null; then
-    # Fedora kernel — native support, remove obsolete flag
+if ( . /etc/os-release 2>/dev/null && [[ " ${ID:-} ${ID_LIKE:-} " =~ \ (rhel|centos)\  ]] ); then
+    # CentOS/RHEL kernel (bluefin-lts) — flag still needed
 else
-    # Non-Fedora kernel (e.g. bluefin-lts on CentOS/RHEL) — flag still needed
+    # Fedora or GNOME OS kernel — remove the flag if a previous version wrote it
 fi
 ```
 
-**Example:** AMD Framework 13 audio jack (`/etc/modprobe.d/alsa.conf`):
-- Fedora kernel: handles natively → remove the file if it exists
-- CentOS/RHEL kernel (bluefin-lts): still requires `options snd-hda-intel index=1,0 model=auto,dell-headset-multi`
+Note CentOS Stream sets `ID_LIKE="rhel fedora"`, so `ID_LIKE` containing `fedora` does not mean a Fedora kernel.
 
-Without this check, a common hook that removes the file will break AMD Framework 13 audio on bluefin-lts.
+**Example:** AMD Framework 13 audio jack (`/etc/modprobe.d/alsa.conf`):
+- CentOS/RHEL kernel (bluefin-lts): still requires `options snd-hda-intel index=1,0 model=auto,dell-headset-multi`
+- Fedora kernel: handles natively → remove the file if it exists
+- GNOME OS kernel (dakota): must not have it. Dakota builds `snd_pcsp`, which takes card slot 0, so the forced
+  `index=1,0` leaves `snd_hda_intel` with `cannot find the slot for index 0` and no analog card (projectbluefin/common#1873).
+
+When changing which systems a hook applies a file to, bump the hook's `version-script-check`/`version-script-commit`
+version so machines that already ran it re-run once and get cleaned up.
 
 ---
 

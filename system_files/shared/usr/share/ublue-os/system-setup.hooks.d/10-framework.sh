@@ -6,7 +6,7 @@ LIBSETUP="${LIBSETUP:-/usr/lib/ublue/setup-services/libsetup.sh}"
 SYSROOT="${SYSROOT:-}"
 source "${LIBSETUP}"
 
-version-script-check framework system 3 || exit 0
+version-script-check framework system 4 || exit 0
 
 set -xe
 
@@ -34,23 +34,25 @@ fi
 if [[ "$VEN_ID" == "Framework" && "$SYS_ID" == "Laptop 13 ("* ]]; then
     echo "Framework Laptop 13 detected"
 
-    # 3.5mm audio jack fix: behavior depends on kernel generation.
-    # Fedora kernel (bluefin): fix is no longer needed — kernel handles it natively.
-    #   Remove the file if a previous version of this script left it.
-    # CentOS/RHEL kernel (bluefin-lts): fix is still required on AMD Framework 13.
-    #   Ensure the file is present.
+    # 3.5mm audio jack fix: only the CentOS/RHEL kernel (bluefin-lts) still needs it
+    #   on AMD Framework 13. Ensure the file is present there.
+    # Every other kernel (Fedora for bluefin, GNOME OS for dakota) must not have it:
+    #   the forced index=1,0 slot order collides with other sound cards (dakota builds
+    #   snd_pcsp, which takes slot 0), the analog card then fails to probe and the
+    #   laptop has no sound device. Remove the file if a previous version left it.
     if [[ "AuthenticAMD" == "$CPU_VENDOR" ]]; then
-        if grep -q "^ID=fedora" "${SYSROOT}/etc/os-release" 2>/dev/null; then
-            if [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-                echo "Removing obsolete 3.5mm audio jack fix (Fedora kernel handles this natively)"
-                rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
-            fi
-        else
+        if (
+            . "${SYSROOT}/etc/os-release" 2>/dev/null &&
+                [[ " ${ID:-} ${ID_LIKE:-} " =~ \ (rhel|centos)\  ]]
+        ); then
             if [[ ! -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-                echo "Applying 3.5mm audio jack fix for non-Fedora kernel"
+                echo "Applying 3.5mm audio jack fix for CentOS/RHEL kernel"
                 echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
                     > "${SYSROOT}/etc/modprobe.d/alsa.conf"
             fi
+        elif [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
+            echo "Removing 3.5mm audio jack fix (only the CentOS/RHEL kernel needs it)"
+            rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
         fi
     fi
 
@@ -77,4 +79,4 @@ fi
 
 # Record success only after the body ran, so a failing first-boot hook retries
 # next boot instead of being permanently skipped.
-version-script-commit framework system 3
+version-script-commit framework system 4
