@@ -150,15 +150,15 @@ hooks:
     dialogs:
       - id: steam-warning
         title: >-
-          Install Steam (Gaming Mode)
+          Install Steam from Control Center
         body-use-markup: true
         body: >-
-          Steam on Bluefin is managed via <b>Control Center</b>. Open <b>Features</b> and turn on <b>Gaming</b> to install Steam along with Proton compatibility tools, MangoHud, and controller support.
+          On Bluefin, Steam is included in <b>Game Mode</b> along with Proton tools, MangoHud, and controller support. Open <b>Features</b> in Control Center and turn on <b>Game Mode</b> to install it.
         default-response-id: cancel
         options:
           - id: cancel
             string: "Cancel"
           - id: open-chairlift
-            string: "Open Control Center (Features)"
+            string: "Open Control Center"
             style: suggested
     shell: exec python3 /run/host/etc/bazaar/hooks.py

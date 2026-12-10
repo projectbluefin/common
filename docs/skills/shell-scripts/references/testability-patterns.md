@@ -144,6 +144,26 @@ setup() {
 ```
 Used for `gum`, `systemd-cryptenroll`, `bootc`, `rpm-ostree`. Check `"${WORKDIR}/calls.log"` in assertions.
 
+### Find a block device's parents without udev
+
+`lsblk` reads `FSTYPE` (and `UUID`, `LABEL`) from the udev database, so those
+columns are empty in containers, early boot, or anywhere udev data is missing.
+`TYPE` (`part`, `crypt`, `lvm`, `disk`) comes from sysfs and is always set. To
+find the LUKS partition under a mount, walk the device and its parents with
+`lsblk -s` and take the parent of the first `crypt` row:
+
+```bash
+source="$(findmnt -nvo SOURCE /sysroot)"   # -v drops btrfs "[/subvol]"
+lsblk -nrpso PATH,TYPE "${source}" \
+    | awk 'prev == "crypt" { print $1; exit } { prev = $2 }'
+```
+
+This covers LVM on LUKS (`lvm` → `crypt` → `part`). On ostree/bootc, check
+`/sysroot` before `/`: `/` is composefs or overlay with no block device.
+Tests stub `findmnt` and `lsblk` in `PATH` with fixed `PATH TYPE` rows; give
+`findmnt` a default stub that exits 1 so tests that do not configure a mount
+never read the host's mount table. Used in: `luks-tpm2-autounlock`.
+
 ### Test retired delegation with a failing stub
 
 Native recipes must work even when a retired delegate remains installed.

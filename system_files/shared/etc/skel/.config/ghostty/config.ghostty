@@ -1,14 +1,7 @@
-# Common owns this shared Ghostty profile; Dakota-specific overrides are
-# tracked in Dakota's BuildStream patch queue:
-# https://github.com/projectbluefin/dakota/blob/testing/patches/common/0002-ghostty-dual-theme.patch
-#
-# Dakota applies the linked patch to follow GNOME's Light/Dark mode. Keep
-# shared defaults below in common.
-
 # Bluefin GNOME profile for Ghostty
 # To override the theme, add `theme = <name>` to your config.
 # Run `ghostty +list-themes` to see all available themes.
-theme = Catppuccin Mocha
+theme = light:Catppuccin Latte,dark:Catppuccin Mocha
 
 # Run as a single GTK instance, consistent with GNOME app conventions
 gtk-single-instance = true

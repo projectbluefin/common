@@ -1,7 +1,7 @@
 ---
 name: submodule-boundary
-version: "1.1"
-last_updated: "2026-10-24"
+version: "1.2"
+last_updated: "2026-12-09"
 id: submodule-boundary
 one_line_purpose: Decide where a system_files change belongs across variants.
 entry_point: docs/skills/submodule-boundary.md
@@ -77,85 +77,34 @@ the drop-in must not produce a load warning or enable automatic switching.
 
 `system_files/shared/` flows into **bluefin, bluefin-lts, and dakota** via the common OCI context. Dakota's `elements/bluefin/common.bst` does a plain `cp -r system_files/shared/usr/` — it receives everything.
 
-### Dakota-specific Ghostty overrides
+### Shared Ghostty profile
 
-Common owns the base profile at
-`system_files/shared/etc/skel/.config/ghostty/config.ghostty`. Dakota consumes
-common and applies `patches/common/0002-ghostty-dual-theme.patch` via
-`elements/bluefin/common.bst` to follow GNOME's Light/Dark setting. Treat it as
-a Dakota-specific override, not a separate canonical config.
+Common owns the canonical Ghostty profile at
+`system_files/shared/etc/skel/.config/ghostty/config.ghostty`, including the
+`theme = light:Catppuccin Latte,dark:Catppuccin Mocha` light/dark default so
+consuming images (Dakota, Utah) do not need downstream theme patches. Any
+remaining Dakota-only overrides against `common` live as patches in Dakota's
+`elements/bluefin/common.bst`, not as separate canonical config files.
 
-If you add a file to `system_files/shared/` that should **not** appear in dakota (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), add explicit `rm -f` lines to `dakota/elements/bluefin/common.bst` immediately after the copy block:
+If a file should **not** appear in dakota or utah (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), it does not belong in common. Classic bluefin and bluefin-lts vendor common into their own repositories since 2026-11-16; put classic-only files there.
 
-```yaml
-# Dakota is a fresh BuildStream image — strip files that only apply to
-# users migrating from legacy ublue-os/rechunk-based images.
-rm -f "%{install-root}%{prefix}/bin/rechunker-group-fix"
-rm -f "%{install-root}%{prefix}/lib/systemd/system/rechunker-group-fix.service"
-rm -f "%{install-root}%{prefix}/lib/systemd/system-preset/00-rechunker-group-fix.preset"
-```
+## Removed classic-only files
 
-**Current exclusions in `common.bst`:** `rechunker-group-fix` (script + service + preset) — migration aid for legacy rechunk-based image rebases; not needed on a fresh dakota install.
+[common#1817](https://github.com/projectbluefin/common/issues/1817) removed these files from common outright. Only classic bluefin and bluefin-lts used them, and those images carry their own vendored copies:
 
-## rechunker-group-fix — architecture and fix history
+- `rechunker-group-fix` (`usr/bin/rechunker-group-fix`, `rechunker-group-fix.service`, `00-rechunker-group-fix.preset`), a migration aid that synced `/usr/lib/group` entries into gshadow for rebases from legacy rechunk-based (`nss-altfiles`) images
+- the `system-update`, `discourse` and `documentation` launchers, which duplicate Control Center on dakota and utah, and their `ublue-update`, `ublue-discourse` and `ublue-docs` icons
 
-### What it does
+The matching `rm -f` lines in dakota's `common.bst` and utah's `scripts/configure-services.sh` are now no-ops and can be dropped.
 
-`rechunker-group-fix` ensures that users rebasing from images built with `nss-altfiles` (groups stored in `/usr/lib/group`) do not break their gshadow file when switching to an image that uses `/etc/group`. Without it, missing gshadow entries cause black screens and non-booting systems.
-
-Key files (all live in `system_files/shared/`):
-- `usr/bin/rechunker-group-fix` — script that syncs group→gshadow entries
-- `usr/lib/systemd/system/rechunker-group-fix.service` — service that runs the script at boot
-- `usr/lib/systemd/system-preset/00-rechunker-group-fix.preset` — enables the service on install
-
-### Service ordering (critical — do not change without understanding this)
-
-As of [common#530](https://github.com/projectbluefin/common/pull/530), the service must run with:
-
-```ini
-DefaultDependencies=no
-Wants=local-fs.target
-After=local-fs.target
-After=bootc-sysusers-shadow-sync.service
-Before=systemd-sysusers.service
-```
-
-**Why:** `systemd-sysusers` is what fails if gshadow is corrupt. The service must run *before* sysusers, not after. `bootc-sysusers-shadow-sync.service` is the upstream fix shipped in bootc ≥1.16 ([bootc#2207](https://github.com/bootc-dev/bootc/pull/2207), merged May 2025); our service must run after it so they coexist correctly. `DefaultDependencies=no` is required for any early-boot unit.
-
-### flock on gshadow writes (required)
-
-The script wraps all gshadow writes in `flock -x 9` to prevent corruption from concurrent access:
-
-```bash
-(
-    flock -x 9
-    while IFS=: read -r group_name _rest; do
-        grep -q "^${group_name}:" "$GSHADOW_FILE" 2>/dev/null || \
-            printf '%s:!*::\n' "$group_name" >> "$GSHADOW_FILE"
-    done < "$GROUP_FILE"
-) 9>>"${GSHADOW_FILE}"
-```
-
-Do not remove the flock — concurrent sysusers runs can corrupt the file.
-
-### Repo-level duplication history
-
-**bluefin** previously had its own copy of these files in `system_files/shared/`, which *shadowed* common's version and prevented common's fixes from taking effect. This was removed in [bluefin#439](https://github.com/projectbluefin/bluefin/pull/439).
-
-**bluefin-lts** has never had its own copy — it has always deferred to common. No removal needed.
-
-**dakota** actively strips these files (see exclusion pattern above) since it is a fresh BuildStream image and the migration path does not apply.
-
-**Future agents:** If you need to change the rechunker service ordering or script behavior, edit only `system_files/shared/` in this repo. Check that no consuming repo (bluefin, bluefin-lts) has re-introduced a shadowing copy before declaring the fix applied.
+**Future agents:** To change the rechunker service ordering or script behavior, edit the vendored copies in bluefin or bluefin-lts. Do not re-add them to common.
 
 ## Verification
 
-Re-derive Dakota's default branch and Ghostty patch application:
+Re-derive Dakota's default branch and inspect how `elements/bluefin/common.bst` consumes `common` (patches and file exclusions):
 
 ```bash
 branch="$(gh api repos/projectbluefin/dakota --jq .default_branch)"
 gh api "repos/projectbluefin/dakota/contents/elements/bluefin/common.bst?ref=${branch}" \
-  --jq .content | base64 -d
-gh api "repos/projectbluefin/dakota/contents/patches/common/0002-ghostty-dual-theme.patch?ref=${branch}" \
   --jq .content | base64 -d
 ```
