@@ -34,13 +34,16 @@ Do **not** add `SIGNING_SECRET` to new workflows — keyless OIDC has replaced i
 
 ## Verifying a published artifact
 
-### Verify cosign signature (legacy — key-based, pre-2026-06-11)
+### Verify cosign signature (keyless, since 2026-06-11)
 
 ```bash
-cosign verify \
-  --key https://raw.githubusercontent.com/projectbluefin/common/main/cosign.pub \
+cosign verify --new-bundle-format=false \
+  --certificate-identity 'https://github.com/projectbluefin/common/.github/workflows/build.yml@refs/heads/main' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/projectbluefin/common:latest
 ```
+
+`--new-bundle-format=false` is needed with cosign v3: the images carry the older signature format. The repo-root `cosign.pub` is the retired pre-2026-06-11 key. It only verifies images signed before that date and fails on current ones.
 
 ### Verify GitHub attestation (live — keyless, as of common#595)
 
