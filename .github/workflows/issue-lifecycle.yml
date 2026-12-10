@@ -28,6 +28,6 @@ jobs:
       actions: read
       issues: write
       pull-requests: write
-    uses: projectbluefin/actions/.github/workflows/reusable-issue-lifecycle.yml@295e92afb77a6a2ba91bc2b0d6d7858962adaefc # v1
+    uses: projectbluefin/actions/.github/workflows/reusable-issue-lifecycle.yml@v1
     with:
       apply: false

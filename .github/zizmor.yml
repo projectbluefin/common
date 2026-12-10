@@ -16,6 +16,13 @@
 # in the same file still fails the check.
 
 rules:
+  unpinned-uses:
+    config:
+      policies:
+        # The shared onboarding check accepts only the managed @v1 ref for the
+        # issue lifecycle caller. Everything else stays SHA-pinned.
+        projectbluefin/actions/.github/workflows/reusable-issue-lifecycle.yml: ref-pin
+        "*": hash-pin
   dangerous-triggers:
     ignore:
       # Prow needs a write token for fork pull requests so it can label and
