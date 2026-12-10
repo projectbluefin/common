@@ -29,4 +29,3 @@ def test_string_list_keys_end_with_semicolon():
             if match and match.group(3).strip() and not match.group(3).rstrip().endswith(";"):
                 problems.append(f"{path.relative_to(ROOT)}:{lineno}: {line}")
     assert not problems, "string lists must end with ';':\n" + "\n".join(problems)
-
