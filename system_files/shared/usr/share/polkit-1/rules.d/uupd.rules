@@ -3,6 +3,9 @@
 // from any session. Everyone else — remote or inactive sessions that are not
 // in wheel — must authenticate through the default policy. Only these two
 // units are covered.
+// This file applies on editions that ship no /etc/polkit-1/rules.d/uupd.rules
+// of their own: when both directories hold a file with that name, polkit loads
+// the /etc copy and ignores this one.
 polkit.addRule(function(action, subject) {
     if (action.id != "org.freedesktop.systemd1.manage-units") {
         return polkit.Result.NOT_HANDLED;
