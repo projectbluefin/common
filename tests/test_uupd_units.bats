@@ -1,6 +1,8 @@
 #!/usr/bin/env bats
 # Common owns every uupd file except the binary (issue #1822): the services,
 # timer, config.json and polkit rule. Editions ship only /usr/bin/uupd.
+# The polkit rule only skips authentication for local active users and wheel
+# (issue #1868).
 #
 # Run: bats tests/test_uupd_units.bats
 
@@ -15,6 +17,33 @@ key() {
         /^\[/ { in_s = ($0 == s); next }
         in_s && index($0, k "=") == 1 { print substr($0, length(k) + 2) }
     ' "$1"
+}
+
+# rule_result UNIT LOCAL ACTIVE WHEEL [ACTION]: evaluate the shipped polkit
+# rule with a stub subject and print the result it returns. polkit rules are
+# JavaScript, so node runs the file without a D-Bus session.
+rule_result() {
+    node - "${RULES}" "$@" <<'JS'
+const fs = require("fs");
+const rules = [];
+global.polkit = {
+    Result: { YES: "YES", NOT_HANDLED: "NOT_HANDLED" },
+    addRule(fn) { rules.push(fn); },
+};
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const [unit, local, active, wheel, actionId] = process.argv.slice(3);
+const subject = {
+    local: local === "1",
+    active: active === "1",
+    isInGroup: (group) => group === "wheel" && wheel === "1",
+};
+const action = {
+    id: actionId || "org.freedesktop.systemd1.manage-units",
+    lookup: (key) => (key === "unit" ? unit : undefined),
+};
+const result = rules[0](action, subject);
+process.stdout.write(result === undefined ? "NOT_HANDLED" : String(result));
+JS
 }
 
 @test "Common ships every uupd unit, the config and the polkit rule" {
@@ -70,6 +99,33 @@ assert c["checks"]["hardware"] == {
     run grep -oE 'case "[^"]+"' "${RULES}"
     [ "$status" -eq 0 ]
     [ "$output" = $'case "uupd.service"\ncase "uupd-manual.service"' ]
+}
+
+@test "polkit rule lets a local active user start either update service" {
+    command -v node >/dev/null || skip "node is not installed"
+    [ "$(rule_result uupd.service 1 1 0)" = YES ]
+    [ "$(rule_result uupd-manual.service 1 1 0)" = YES ]
+}
+
+@test "polkit rule lets wheel start the update services from any session" {
+    command -v node >/dev/null || skip "node is not installed"
+    [ "$(rule_result uupd.service 0 0 1)" = YES ]
+    [ "$(rule_result uupd-manual.service 0 0 1)" = YES ]
+}
+
+@test "polkit rule makes remote or inactive non-wheel users authenticate" {
+    command -v node >/dev/null || skip "node is not installed"
+    [ "$(rule_result uupd.service 0 0 0)" = NOT_HANDLED ]
+    [ "$(rule_result uupd.service 1 0 0)" = NOT_HANDLED ]
+    [ "$(rule_result uupd.service 0 1 0)" = NOT_HANDLED ]
+    [ "$(rule_result uupd-manual.service 0 0 0)" = NOT_HANDLED ]
+}
+
+@test "polkit rule leaves other units and actions to the default policy" {
+    command -v node >/dev/null || skip "node is not installed"
+    [ "$(rule_result uupd.timer 1 1 0)" = NOT_HANDLED ]
+    [ "$(rule_result uupd.timer 0 0 1)" = NOT_HANDLED ]
+    [ "$(rule_result uupd.service 1 1 0 org.freedesktop.systemd1.reload-daemon)" = NOT_HANDLED ]
 }
 
 @test "polkit rule is not shipped under /etc" {
