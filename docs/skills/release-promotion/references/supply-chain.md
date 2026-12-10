@@ -59,8 +59,12 @@ gh attestation verify \
 # List attached referrers (SBOM, signatures, attestations)
 oras discover ghcr.io/projectbluefin/common:latest
 
-# Pull the SBOM
+# Pull and verify the SBOM (SPDX 2.3, keyless)
 cosign verify-attestation \
-  --type cyclonedx \
-  ghcr.io/projectbluefin/common:latest | jq .payload | base64 -d | jq .
+  --type https://spdx.dev/Document/v2.3 \
+  --certificate-identity 'https://github.com/projectbluefin/common/.github/workflows/build.yml@refs/heads/main' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/projectbluefin/common:latest | jq -r .payload | base64 -d | jq .
 ```
+
+The SBOM attestation uses cosign's new bundle format, so unlike the signature check above it must NOT be given `--new-bundle-format=false`. The image carries an SPDX 2.3 SBOM, not CycloneDX.
