@@ -1,7 +1,7 @@
 ---
 name: submodule-boundary
-version: "1.1"
-last_updated: "2026-10-24"
+version: "1.2"
+last_updated: "2026-12-09"
 id: submodule-boundary
 one_line_purpose: Decide where a system_files change belongs across variants.
 entry_point: docs/skills/submodule-boundary.md
@@ -77,13 +77,14 @@ the drop-in must not produce a load warning or enable automatic switching.
 
 `system_files/shared/` flows into **bluefin, bluefin-lts, and dakota** via the common OCI context. Dakota's `elements/bluefin/common.bst` does a plain `cp -r system_files/shared/usr/` — it receives everything.
 
-### Dakota-specific Ghostty overrides
+### Shared Ghostty profile
 
-Common owns the base profile at
-`system_files/shared/etc/skel/.config/ghostty/config.ghostty`. Dakota consumes
-common and applies `patches/common/0002-ghostty-dual-theme.patch` via
-`elements/bluefin/common.bst` to follow GNOME's Light/Dark setting. Treat it as
-a Dakota-specific override, not a separate canonical config.
+Common owns the canonical Ghostty profile at
+`system_files/shared/etc/skel/.config/ghostty/config.ghostty`, including the
+`theme = light:Catppuccin Latte,dark:Catppuccin Mocha` light/dark default so
+consuming images (Dakota, Utah) do not need downstream theme patches. Any
+remaining Dakota-only overrides against `common` live as patches in Dakota's
+`elements/bluefin/common.bst`, not as separate canonical config files.
 
 If a file should **not** appear in dakota or utah (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), it does not belong in common. Classic bluefin and bluefin-lts vendor common into their own repositories since 2026-11-16; put classic-only files there.
 
@@ -100,12 +101,10 @@ The matching `rm -f` lines in dakota's `common.bst` and utah's `scripts/configur
 
 ## Verification
 
-Re-derive Dakota's default branch and Ghostty patch application:
+Re-derive Dakota's default branch and inspect how `elements/bluefin/common.bst` consumes `common` (patches and file exclusions):
 
 ```bash
 branch="$(gh api repos/projectbluefin/dakota --jq .default_branch)"
 gh api "repos/projectbluefin/dakota/contents/elements/bluefin/common.bst?ref=${branch}" \
-  --jq .content | base64 -d
-gh api "repos/projectbluefin/dakota/contents/patches/common/0002-ghostty-dual-theme.patch?ref=${branch}" \
   --jq .content | base64 -d
 ```
