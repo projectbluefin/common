@@ -163,14 +163,12 @@ Project Bluefin counts.
 ## Runtime repository selection
 
 Repository routing for booted images is canonically resolved by
-`/usr/libexec/ublue-image-repo` (consumed by `ujust changelogs`, `ujust file-issue`,
-`ujust confirm` and `ujust verify`). `dakota` images use `projectbluefin/dakota` and
-`utah` images use `projectbluefin/utah`; every other image name — including `bluefin`
-and `bluefin-lts` — falls through to the caller-supplied default
-(`projectbluefin/bluefin` for changelogs, `projectbluefin/common` for the issue
-recipes). `projectbluefin/utah` publishes no releases and has no issue templates, so
-`ujust changelogs` prints a pointer to its commits there and `ujust file-issue` opens
-its plain new-issue page. The archived `projectbluefin/bluefin`
+`/usr/libexec/ublue-image-repo` (consumed by `ujust changelogs`, `ujust confirm` and
+`ujust verify`). `dakota` images use `projectbluefin/dakota` and `utah` images use
+`projectbluefin/utah`; every other image name — including `bluefin` and `bluefin-lts` —
+falls through to the caller-supplied default (`projectbluefin/bluefin` for changelogs,
+`projectbluefin/common` for `confirm` and `verify`). `projectbluefin/utah` publishes no
+releases, so `ujust changelogs` prints a pointer to its commits there. The archived `projectbluefin/bluefin`
 and `projectbluefin/bluefin-lts` destinations no longer keep their own routing,
 so do not infer the repository from the image name or the tag: LTS images may
 use `stable`, `testing`, or `lts` aliases.
