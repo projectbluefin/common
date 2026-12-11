@@ -232,7 +232,33 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The public Sigstore transparency log intermittently answers a valid
+      # request with a 5xx ("error creating tlog entry - (500) unexpected result
+      # from transparency log", common#1802). That is a server-side failure, not
+      # a bad image, so give the whole publish step one automatic retry after a
+      # pause. Re-running is safe (it may add a duplicate signature/attestation
+      # for the same digest, which verifiers accept). Both attempts failing still
+      # fails the job: an unsigned or unattested image must never pass.
       - name: Sign, generate SBOM, and attest
+        id: sign
+        continue-on-error: true
+        uses: projectbluefin/actions/bootc-build/sign-and-publish@996f0e14d3a74b4b6bc91db7f0c285daf9903a8e # v1
+        with:
+          image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
+          digest: ${{ steps.create-manifest.outputs.digest }}
+          signing-mode: keyless
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          image-name: common
+          certificate-identity-regexp: >-
+            ^https://github\.com/projectbluefin/(common|actions)/\.github/workflows/
+
+      - name: Wait before retrying signing and attestation
+        if: steps.sign.outcome == 'failure'
+        shell: bash
+        run: sleep 60
+
+      - name: Sign, generate SBOM, and attest (retry)
+        if: steps.sign.outcome == 'failure'
         uses: projectbluefin/actions/bootc-build/sign-and-publish@996f0e14d3a74b4b6bc91db7f0c285daf9903a8e # v1
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
