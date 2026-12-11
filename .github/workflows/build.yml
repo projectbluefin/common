@@ -236,7 +236,8 @@ jobs:
       # request with a 5xx ("error creating tlog entry - (500) unexpected result
       # from transparency log", common#1802). That is a server-side failure, not
       # a bad image, so give the whole publish step one automatic retry after a
-      # pause. Signing and attesting are idempotent. Both attempts failing still
+      # pause. Re-running is safe (it may add a duplicate signature/attestation
+      # for the same digest, which verifiers accept). Both attempts failing still
       # fails the job: an unsigned or unattested image must never pass.
       - name: Sign, generate SBOM, and attest
         id: sign
