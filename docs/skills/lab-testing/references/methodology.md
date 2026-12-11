@@ -16,23 +16,19 @@ Detailed procedures referenced from [`../SKILL.md`](../SKILL.md). Read the top-l
 
 | Variant | GHCR image tag | Golden disk dir | Build needed? | Approx time |
 |---|---|---|---|---|
-| `bluefin:testing` | `ghcr.io/projectbluefin/bluefin:testing` | `/var/tmp/bluefin-golden/testing/` | ✅ rebuilt nightly 02:00 UTC | ~3 min (reflink boot) |
-| `bluefin:stable` | `ghcr.io/projectbluefin/bluefin:stable` | `/var/tmp/bluefin-golden/stable/` | ⚠️ built by `ensure-disk` on demand | ~20 min first time |
-| `lts:testing` | `ghcr.io/projectbluefin/bluefin-lts:testing` | `/var/tmp/bluefin-golden/lts-testing/` | ⚠️ built by `ensure-disk` on demand | ~20 min first time |
-| `lts` (stable) | `ghcr.io/projectbluefin/bluefin-lts:lts` | `/var/tmp/bluefin-golden/lts/` | ⚠️ built by `ensure-disk` on demand | ~20 min first time |
-| `lts-hwe` | `ghcr.io/projectbluefin/bluefin-lts-hwe:stable` | `/var/tmp/bluefin-golden/lts-hwe/` | ⚠️ built by `ensure-disk` on demand | ~20 min first time |
 | `dakota` | built from BST on ghost | `/var/tmp/dakota-golden/<tag>/` | ⏳ needs BST build | ~10 min warm cache, ~45 min cold |
+| `utah:testing` | `ghcr.io/projectbluefin/utah:testing` | `/var/tmp/utah-golden/testing/` | ⚠️ built by `ensure-disk` on demand | ~20 min first time |
 
 **Key distinction — `image` vs `image-tag` in `bib-build-and-push:ensure-disk`:**
 
 ```
-image      = full GHCR ref including tag (e.g. ghcr.io/projectbluefin/bluefin-lts:testing)
+image      = full GHCR ref including tag (e.g. ghcr.io/projectbluefin/utah:testing)
                Used for: podman pull, BIB build source, skopeo digest check
-image-tag  = golden disk directory name only (e.g. lts-testing)
-               Used for: /var/tmp/bluefin-golden/<image-tag>/disk.raw path
+image-tag  = golden disk directory name only (e.g. testing)
+               Used for: /var/tmp/utah-golden/<image-tag>/disk.raw path
 ```
 
-These are NOT the same. Passing `image: ghcr.io/projectbluefin/bluefin-lts` without a tag
+These are NOT the same. Passing `image: ghcr.io/projectbluefin/utah` without a tag
 causes `podman pull` to attempt `:latest` which does not exist on projectbluefin images.
 Always pass the full `image` ref with tag to `ensure-disk`.
 
@@ -67,11 +63,11 @@ with stable as the starting point. The workflow exercises live channel switches
 via `bootc switch` and verifies image signatures against GHCR:
 
 ```yaml
-# Bluefin: stable → testing → stable (production user flow)
+# stable → testing → stable (production user flow)
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: toggle-live-bluefin-
+  generateName: toggle-live-utah-
   namespace: argo
 spec:
   workflowTemplateRef:
@@ -79,29 +75,15 @@ spec:
   arguments:
     parameters:
     - name: image
-      value: ghcr.io/projectbluefin/bluefin      # base for collect-evidence expected-image
+      value: ghcr.io/projectbluefin/utah         # base for collect-evidence expected-image
     - name: disk-image
-      value: ghcr.io/projectbluefin/bluefin:stable  # full ref for ensure-disk/bib-img-pull
+      value: ghcr.io/projectbluefin/utah:stable  # full ref for ensure-disk/bib-img-pull
     - name: start-tag
-      value: stable                                  # golden disk dir + image-info tag
+      value: stable                              # golden disk dir + image-info tag
     - name: target-tag
-      value: testing                                 # what toggle-testing switches TO
+      value: testing                             # what toggle-testing switches TO
     - name: namespace
       value: bluefin-test
-```
-
-For LTS:
-```yaml
-    - name: image
-      value: ghcr.io/projectbluefin/bluefin-lts
-    - name: disk-image
-      value: ghcr.io/projectbluefin/bluefin-lts:lts    # lts stable channel
-    - name: start-tag
-      value: lts
-    - name: target-tag
-      value: lts-testing
-    - name: namespace
-      value: bluefin-lts-test
 ```
 
 ### Required workflow behavior (step by step)
@@ -130,50 +112,26 @@ For each VM, per direction (forward + backward):
 
 | Starting tag | Switches to | Channel |
 |---|---|---|
-| `stable` or `latest` | `testing` | Bluefin stable → testing |
-| `testing` | `stable` | Bluefin testing → stable |
-| `lts` | `lts-testing` | LTS stable → testing |
-| `lts-testing` | `lts` | LTS testing → stable |
-| `lts-hwe` | `lts-hwe-testing` | LTS HWE stable → testing |
-| `lts-hwe-testing` | `lts-hwe` | LTS HWE testing → stable |
+| `stable` or `latest` | `testing` | stable → testing |
+| `testing` | `stable` | testing → stable |
 
 Channel transitions use standard `bootc switch --enforce-container-sigpolicy <image>:<tag>` targets.
 ### Coverage matrix
 
-Run all three live toggle workflows in parallel:
+Run live toggle workflows alongside `dakota-qa-pipeline` for full coverage; the
+`ghost-heavy-compute` mutex serialises BIB builds safely.
 
-```
-toggle-live-bluefin    bluefin:stable → bluefin:testing → bluefin:stable
-toggle-live-lts        bluefin-lts:lts → bluefin-lts:lts-testing → lts
-toggle-live-lts-hwe    bluefin-lts-hwe:stable → testing → stable
-```
-
-**`lts-hwe` status:** The HWE variant is published as its own image package:
-`ghcr.io/projectbluefin/bluefin-lts-hwe:{stable,testing}`. It does **not** use
-`bluefin-lts:lts-hwe` or `:lts-hwe-testing` tags. Use the dedicated image name
-when exercising the HWE toggle flow. Monitor:
-```bash
-ghcr.io/projectbluefin/bluefin-lts  # check available tags
-```
-
-These run alongside `bluefin-qa-pipeline` (smoke+developer suites) and `dakota-qa-pipeline`
-for full coverage. Submit all 6 simultaneously — the `ghost-heavy-compute` mutex
-serialises BIB builds safely.
-
-## How to fire up all three variants
+## How to fire up variants
 
 Load the personal `lab-test` skill for the full workflow YAML.
 From the Argo MCP, the pattern is:
 
 ```
 1. argo_lint_workflow   → validate manifest
-2. argo_submit_workflow → submit (bluefin immediately, lts/dakota in parallel)
+2. argo_submit_workflow → submit (dakota / utah in parallel)
 3. argo_get_workflow    → poll status
 4. argo_logs_workflow   → collect journal output — MUST do while Running or immediately on Succeeded
 ```
-
-Submit bluefin, lts, and dakota simultaneously — bluefin will finish first
-(disk exists), lts mid (BIB build), dakota last (BST build).
 
 ### Check for existing log-scan workflows before submitting
 
@@ -217,7 +175,7 @@ The `collect-logs` step runs:
 - `systemd-oomd.service`, `systemd-oomd.socket` — require `/proc/pressure/` (PSI), absent in QEMU
 
 **Anything else in `systemctl --failed`** = real bug in the image or common layer.
-File an issue in the owning repo (`common`, `bluefin`, `bluefin-lts`, or `dakota`).
+File an issue in the owning repo (`common`, `dakota`, or `utah`).
 
 > ⚠️ **Always check `systemctl is-enabled` in the baseline.** A clean boot and empty `systemctl --failed` does NOT mean the service is working — it may simply not be enabled. If a unit is disabled, it never runs and produces no journal output. This is silent: no errors, no warnings, just a no-op.
 >
@@ -234,16 +192,16 @@ File an issue in the owning repo (`common`, `bluefin`, `bluefin-lts`, or `dakota
 
 Copy-paste these to submit targeted lab tests. Always lint first with `argo-mcp-lint_workflow` before submitting.
 
-### systemd unit / shared script — all 3 variants
+### systemd unit / shared script — all variants
 
 Submit one per variant. Use `smoke` suite for a fast first pass; add `system` if you need full bootc contract verification.
 
 ```yaml
-# bluefin:testing — smoke + system
+# utah:testing — smoke + system
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pr-lab-bluefin-
+  generateName: pr-lab-utah-
   namespace: argo
 spec:
   workflowTemplateRef:
@@ -251,7 +209,7 @@ spec:
   arguments:
     parameters:
     - name: image
-      value: ghcr.io/projectbluefin/bluefin
+      value: ghcr.io/projectbluefin/utah
     - name: image-tag
       value: testing
     - name: suites
@@ -259,8 +217,6 @@ spec:
     - name: namespace
       value: bluefin-test
 ```
-
-For lts: set `image: ghcr.io/projectbluefin/bluefin-lts` and `image-tag: lts-testing`.
 
 ### NVIDIA overlay — non-nvidia baseline check
 
@@ -276,7 +232,7 @@ spec:
   arguments:
     parameters:
     - name: image
-      value: ghcr.io/projectbluefin/bluefin
+      value: ghcr.io/projectbluefin/utah
     - name: image-tag
       value: testing
     - name: suites
@@ -285,7 +241,7 @@ spec:
       value: bluefin-test
 ```
 
-> ⚠️ This only confirms the nvidia service is absent on non-nvidia images (correct). To verify the actual change, run on a bluefin-dx or nvidia-enabled image variant after merge.
+> ⚠️ This only confirms the nvidia service is absent on non-nvidia images (correct). To verify the actual change, run on an nvidia-enabled image variant (e.g., `dakota-nvidia`) after merge.
 
 ### Log collection pattern
 
@@ -313,7 +269,7 @@ If the containerdisk was built before a recent PR merged, new files from that PR
 
 ```bash
 # Check when the current testing image was built
-skopeo inspect docker://ghcr.io/projectbluefin/bluefin:testing | jq '.Created'
+skopeo inspect docker://ghcr.io/projectbluefin/dakota:testing | jq '.Created'
 
 # Cross-check: when did the PR that added the file merge?
 gh pr view <N> --repo projectbluefin/common --json mergedAt

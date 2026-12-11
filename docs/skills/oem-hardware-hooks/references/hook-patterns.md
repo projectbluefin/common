@@ -1,6 +1,6 @@
 # OEM Hardware Hooks — Hook Patterns and Migration Guide
 
-Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; retiring obsolete hardware workarounds; colormgr subcommands.
+Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from downstream to common; retiring obsolete hardware workarounds; colormgr subcommands.
 
 ---
 
@@ -65,12 +65,8 @@ commit.
 4. If the hook depends on icon SVGs, copy them to
    `system_files/shared/usr/share/icons/hicolor/scalable/actions/`
 5. Open a PR in common
-6. After common ships, file a follow-up issue in `projectbluefin/bluefin`
-   (and `bluefin-lts` if applicable) to delete the originals
-
-**Check bluefin-lts path structure** — it uses `system_files/usr/share/...`
-(no `shared/` prefix), unlike bluefin's `system_files/shared/usr/share/...`.
-Confirm the exact path before filing the cleanup issue.
+6. After common ships, file a follow-up issue in the downstream repo
+   (`dakota` or `utah`) to delete the original if applicable
 
 ---
 

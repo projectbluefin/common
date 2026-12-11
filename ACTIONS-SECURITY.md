@@ -1,7 +1,7 @@
 # GitHub Actions Security Baseline — Project Bluefin Organization Standard
 
 > **Status**: Normative organization standard.
-> **Scope**: All repositories in `projectbluefin/*` (`common`, `bluefin`, `bluefin-lts`, `dakota`, `actions`, `testsuite`, `server`, etc.).
+> **Scope**: All repositories in `projectbluefin/*` (`common`, `dakota`, `utah`, `actions`, `testsuite`, `server`, etc.).
 > **Tracks**: [common#1036](https://github.com/projectbluefin/common/issues/1036)
 > Consolidates piecemeal security hardening PRs into a single proactive baseline.
 
@@ -10,7 +10,7 @@
 ## 1. Context & Rationale
 
 Across the Project Bluefin organization, workflow security has frequently been addressed reactively across multiple repositories:
-- Missing permissions blocks inheriting broad ambient defaults (`common#961`, `common#969`, `bluefin-lts#505`, `bluefin-lts#511`, `dakota-iso#124`, `dakota-iso#130`).
+- Missing permissions blocks inheriting broad ambient defaults (`common#961`, `common#969`, `dakota-iso#124`, `dakota-iso#130`).
 - Floating action tags and unverified reusable workflow references (`dakota-iso#125`, `dakota-iso#126`).
 - Unverified third-party release asset downloads (`actions#434`).
 
@@ -203,8 +203,6 @@ To ensure new and existing repositories remain compliant with this baseline:
 |---|---|---|---|
 | [common#961](https://github.com/projectbluefin/common/pull/961) | `common` | Pillar 1: Permissions | Added `permissions: contents: read` to `unit-tests.yml`. |
 | [common#969](https://github.com/projectbluefin/common/pull/969) | `common` | Pillar 1: Permissions | Added top-level `permissions: {}` to `e2e.yml`, `pr-e2e.yml`, and `promotion-candidate-e2e.yml`. |
-| [bluefin-lts#505](https://github.com/projectbluefin/bluefin-lts/pull/505) | `bluefin-lts` | Pillar 1: Permissions | Scoped `pr-testsuite.yml` permissions block. |
-| [bluefin-lts#511](https://github.com/projectbluefin/bluefin-lts/pull/511) | `bluefin-lts` | Pillar 1: Permissions | Added top-level `permissions: {}` to `pr-e2e.yml`. |
 | [dakota-iso#189](https://github.com/projectbluefin/dakota-iso/pull/189) | `dakota-iso` | Pillar 2: SHA Pinning | Pinned `action-shellcheck` SHA and scoped permissions in `lint.yml` (replacing closed #125). |
 | [dakota-iso#169](https://github.com/projectbluefin/dakota-iso/pull/169) | `dakota-iso` | Pillar 1: Permissions | Added top-level `permissions: {}` in `test-luks-install.yml` and `test-plain-install.yml` (replacing closed #130). |
 | [actions#434](https://github.com/projectbluefin/actions/pull/434) | `actions` | Pillar 4: Checksums | Added SHA-256 verification and exact cache keys to `install-cosign`. |

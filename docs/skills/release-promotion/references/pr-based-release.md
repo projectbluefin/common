@@ -1,12 +1,12 @@
 # PR-Based Release Model
 
-Part of [release-promotion](../SKILL.md) — The squash-promotion pipeline used by bluefin, bluefin-lts, and dakota; schedule, commit title rules, repo variants, E2E gate model, merge model, and reusable workflow patterns.
+Part of [release-promotion](../SKILL.md) — The squash-promotion pipeline used by dakota and utah; schedule, commit title rules, repo variants, E2E gate model, merge model, and reusable workflow patterns.
 
 ---
 
 ## PR-based release model (current)
 
-As of 2026-06-09, all three image repos (bluefin, bluefin-lts, dakota) use a **PR-based squash promotion** model. There are no more scheduled release workflows.
+As of 2026-06-09, the image repos (`dakota`, `utah`) use a **PR-based squash promotion** model. There are no more scheduled release workflows.
 
 ### How it works
 
@@ -60,9 +60,8 @@ Current correct trigger subjects:
 
 | Repo / branch | Target-branch commit subject to match |
 |---|---|
-| bluefin `main` | `^chore: promote testing to main` |
-| bluefin-lts `main` | `^chore: promote testing to main` |
 | dakota `main` | `^chore: promote testing to main` |
+| utah `main` | `^chore: promote testing to main` |
 
 `ci(promote): ...` is still the correct PR title format for the open promotion PR, but **`ci(promote)` alone is not a reliable `execute-release` trigger** under the current squash-merge settings.
 
@@ -70,13 +69,12 @@ Current correct trigger subjects:
 
 | Repo | source | target tag |
 |---|---|---|
-| bluefin | `testing` branch | `stable` |
-| bluefin-lts | `testing` branch | `stable` |
 | dakota | `testing` OCI tag | `stable` |
+| utah | `testing` branch | `stable` |
 
 ### E2E gate model
 
-All three repos run with `run_e2e: false` in `promote-testing-to-main.yml`. The e2e quality gate runs separately via `post-testing-e2e.yml` (bluefin) rather than at the PR gate level.
+Image repos run with `run_e2e: false` in `promote-testing-to-main.yml`. The e2e quality gate runs separately via `post-testing-e2e.yml` rather than at the PR gate level.
 
 **Why `run_e2e: false`:** The gate queries GitHub's runs API by `head_sha = <testing-branch-SHA>`. Workflows triggered via `workflow_run` are stored in the API under the **default branch (main) SHA**, so the gate never finds a match regardless of whether E2E passed. This is the structural mismatch documented in [e2e-ci references/never-stall-design.md](../../e2e-ci/references/never-stall-design.md).
 
@@ -107,9 +105,9 @@ Supports two SBOM modes:
 | Mode | When to use | Key inputs |
 |---|---|---|
 | **Artifact mode** (default) | Build pipeline uploads a SBOM artifact (e.g. `reusable-build.yml` runs with `stream_name: stable`) | `build_workflow`, `build_branch`, `sbom_artifact` |
-| **Inline mode** | No SBOM artifact (promote-from-testing weekly path, LTS weekly path) | `generate_sbom_inline: true`, `syft_version` (default v1.44.0) |
+| **Inline mode** | No SBOM artifact (promote-from-testing weekly path) | `generate_sbom_inline: true`, `syft_version` (default v1.44.0) |
 
-Use `checkout_ref` when the caller runs on `main` but the release should reflect a different branch (e.g. `checkout_ref: lts` for bluefin-lts).
+Use `checkout_ref` when the caller runs on `main` but the release should reflect a different branch.
 
 **Critical**: `reusable-release.yml` always has `environment: production` on the `image-release` job — this is the R3 human gate. Do NOT remove it.
 

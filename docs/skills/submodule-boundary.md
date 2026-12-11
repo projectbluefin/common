@@ -75,7 +75,7 @@ the drop-in must not produce a load warning or enable automatic switching.
 
 ## Dakota exclusion pattern
 
-`system_files/shared/` flows into **bluefin, bluefin-lts, and dakota** via the common OCI context. Dakota's `elements/bluefin/common.bst` does a plain `cp -r system_files/shared/usr/` — it receives everything.
+`system_files/shared/` flows into **dakota and utah** via the common OCI context. Dakota's `elements/bluefin/common.bst` does a plain `cp -r system_files/shared/usr/` — it receives everything.
 
 ### Shared Ghostty profile
 
@@ -86,18 +86,16 @@ consuming images (Dakota, Utah) do not need downstream theme patches. Any
 remaining Dakota-only overrides against `common` live as patches in Dakota's
 `elements/bluefin/common.bst`, not as separate canonical config files.
 
-If a file should **not** appear in dakota or utah (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), it does not belong in common. Classic bluefin and bluefin-lts vendor common into their own repositories since 2026-11-16; put classic-only files there.
+If a file should **not** appear in dakota or utah (e.g., a migration aid that only applies to users rebasing from legacy-rechunk images), it does not belong in common.
 
-## Removed classic-only files
+## Removed legacy-migration files
 
-[common#1817](https://github.com/projectbluefin/common/issues/1817) removed these files from common outright. Only classic bluefin and bluefin-lts used them, and those images carry their own vendored copies:
+[common#1817](https://github.com/projectbluefin/common/issues/1817) removed these files from common outright because neither dakota nor utah uses them:
 
 - `rechunker-group-fix` (`usr/bin/rechunker-group-fix`, `rechunker-group-fix.service`, `00-rechunker-group-fix.preset`), a migration aid that synced `/usr/lib/group` entries into gshadow for rebases from legacy rechunk-based (`nss-altfiles`) images
 - the `system-update`, `discourse` and `documentation` launchers, which duplicate Control Center on dakota and utah, and their `ublue-update`, `ublue-discourse` and `ublue-docs` icons
 
-The matching `rm -f` lines in dakota's `common.bst` and utah's `scripts/configure-services.sh` are now no-ops and can be dropped.
-
-**Future agents:** To change the rechunker service ordering or script behavior, edit the vendored copies in bluefin or bluefin-lts. Do not re-add them to common.
+The matching `rm -f` lines in dakota's `common.bst` and utah's `scripts/configure-services.sh` are now no-ops and can be dropped. Do not re-add them to common.
 
 ## Verification
 

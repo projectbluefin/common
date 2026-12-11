@@ -5,7 +5,7 @@ This directory contains the filesystem overlays applied to the OCI image. Three 
 ## Layers
 
 ### `shared/`
-Applied to **all** Bluefin variants: `bluefin`, `bluefin-lts`, `dakota`, `knuckle`, and any downstream fork.
+Applied to **all** Bluefin variants: `dakota`, `utah`, `knuckle`, and any downstream fork.
 
 **Rule:** A file goes in `shared/` if its absence would meaningfully degrade the experience on any variant, or if it provides infrastructure consumed by all variants (systemd units, udev rules, shell utilities, OEM hardware hooks).
 

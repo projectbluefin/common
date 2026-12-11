@@ -18,7 +18,7 @@ the task, not every repository's skill catalog.
   `Refs #NNN` or `Fixes #NNN`. Do not self-grant acceptance or review approval.
 - Org-wide automation belongs in `projectbluefin/actions`, not the deprecated
   `projectbluefin/housekeeping` placeholder. Common's shared layer affects
-  `bluefin`, `bluefin-lts`, and `dakota`; account for downstream consumers.
+  `dakota` and `utah`; account for downstream consumers.
 - Reuse existing codebase patterns and verify project facts from source.
   Knowledge search can help with unfamiliar factory behavior; it is not a
   prerequisite for routine tasks. Correct task-relevant guidance when needed,
@@ -35,9 +35,8 @@ For product specifications and maintainer-operated review tools, see
 | Repo | Content PR target | Notes |
 |---|---|---|
 | `common` | `main` | No testing branch; documentation also uses PRs |
-| `bluefin` | `testing` | `main` receives promotion PRs |
-| `bluefin-lts` | `testing` | Testing-first |
 | `dakota` | `testing` | Testing-first |
+| `utah` | `testing` | Testing-first |
 | `knuckle` | `main` | Installer; no testing branch |
 | `bootc-installer` | `dev` | `prod` triggers Flatpak releases; never target it directly |
 | `testsuite` | `main` | Tests |
@@ -74,7 +73,7 @@ insufficient, stop and ask a human; do not create or propose credentials.
 
 ## Testing-first image repositories
 
-For `bluefin`, `bluefin-lts`, and `dakota`, content PRs target `testing`; `main`
+For `dakota` and `utah`, content PRs target `testing`; `main`
 receives squash promotions from `auto/promote-testing-to-main`. Builds publish
 `:testing`; promotion/release workflows publish stable streams. Inspect each
 repository's workflows for the current schedule and required vs advisory E2E

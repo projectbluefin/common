@@ -44,43 +44,6 @@ containers fail to access GPUs because bootc does not use cgroup device delegati
 
 ## Per-repo: where nvidia code lives
 
-### `projectbluefin/bluefin`
-
-- `build_files/base/04-install-kernel-akmods.sh` — the nvidia build block
-  (guarded by `if [[ "${IMAGE_NAME}" =~ nvidia ]]`)
-
-Key steps in that block:
-1. Pulls `ghcr.io/ublue-os/akmods-nvidia-open:<flavor>-<fedora>-<kernel>` OCI at build time
-2. Excludes `golang-github-nvidia-container-toolkit` (Fedora's Go rewrite — different package,
-   not what we want)
-3. Imports `ublue-os/staging` COPR GPG key (required before enabling that COPR on Fedora 44+)
-4. Runs `ublue-os/nvidia-install.sh` from the akmods bundle (installs kmod, vulkan, kargs)
-5. Installs `nvidia-container-toolkit-base` from NVIDIA's official RPM repo
-6. Configures rootless CDI
-7. Removes the NVIDIA toolkit repo file from the final image
-
-The `golang-github-nvidia-container-toolkit` exclusion is intentional — it is Fedora's
-community Go rewrite and a different package from NVIDIA's official C toolkit. Keep the
-exclusion even after adding the official toolkit.
-
-### `projectbluefin/bluefin-lts` (nvidia build overlay)
-
-`nvidia/` is the internal build override directory name for the nvidia stack in LTS — it is
-the override directory name, not a user-facing image name. Arch-specific companions
-(`x86_64-nvidia/`, `aarch64-nvidia/`) exist alongside it.
-
-- `build_scripts/overrides/nvidia/20-nvidia.sh` — nvidia install script
-- `system_files_overrides/nvidia/usr/lib/systemd/system-preset/80-nvidia-container-toolkit.preset`
-
-The LTS build uses an override directory system. `build_scripts/build.sh` calls
-`run_buildscripts_for nvidia` (runs `build_scripts/overrides/nvidia/*.sh`) and
-`copy_systemfiles_for nvidia` (copies `system_files_overrides/nvidia/` to `/`), plus the
-arch-specific variants. Nvidia changes for LTS go in those two locations.
-
-The LTS build installs the *full* `nvidia-container-toolkit` package (not `-base`) from the
-`fedora-nvidia` repo that the akmods bundle enables. This is pre-existing behavior; don't
-change the package selection without testing the nvidia LTS build.
-
 ### `projectbluefin/dakota`
 
 Dakota uses BuildStream. Every nvidia component is a `.bst` element:

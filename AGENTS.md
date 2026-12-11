@@ -1,6 +1,6 @@
 # bluefin-common — Agent Operating Contract
 
-`common` is the shared OCI layer for `bluefin`, `bluefin-lts`, and `dakota`.
+`common` is the shared OCI layer for `dakota` and `utah`.
 Changes propagate to every variant; keep fixes scoped to the requested work.
 Read only task-relevant source and documentation. Routine fixes need no skill
 update, knowledge-base lookup, or unrelated documentation restructuring.

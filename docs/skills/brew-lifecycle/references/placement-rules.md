@@ -113,7 +113,7 @@ Source: Homebrew Cask DSL (`/homebrew/brew`).
 Starship is installed via `preinstall.d/system-cli.Brewfile` (not baked
 into the image). Each shell initializes it with a silent fallback:
 
-**bash** — `etc/profile.d/90-bluefin-starship.sh` (in `projectbluefin/bluefin`):
+**bash** — `etc/profile.d/90-bluefin-starship.sh`:
 ```sh
 if command -v starship >/dev/null 2>&1; then
     _starship_bin="starship"
