@@ -127,7 +127,7 @@ source /usr/lib/ublue/setup-services/libsetup.sh
 
 | Hook | Type | What it does |
 |---|---|---|
-| `system-setup.hooks.d/10-framework.sh` | system | Intel Framework keyboard karg; Framework 13 Ryzen 7040 suspend fix; AMD 3.5mm jack (kernel-aware) |
+| `system-setup.hooks.d/10-framework.sh` | system | Intel Framework keyboard karg cleanup; Framework 13 Ryzen 7040 suspend fix; AMD 3.5mm jack cleanup |
 | `system-setup.hooks.d/11-asus.sh` | system | Enables asusd.service + asus-shutdown.service once asusctl is installed |
 | `user-setup.hooks.d/10-theming.sh` | user | Framework scroll/font tweaks; Thelio Astra Ampere logo (non-brew vendors) |
 | `user-setup.hooks.d/20-oem-brew.sh` | user | Generic OEM brew install + logo set (data-driven) |
@@ -160,5 +160,5 @@ Before closing any OEM hook PR:
 
 | Reference | Description |
 |---|---|
-| [`references/hook-patterns.md`](references/hook-patterns.md) | version-script safe/anti-patterns; migrating a hook from bluefin to common; kernel-aware modprobe fixes; colormgr subcommands |
+| [`references/hook-patterns.md`](references/hook-patterns.md) | version-script safe/anti-patterns; migrating a hook from bluefin to common; retiring obsolete hardware workarounds; colormgr subcommands |
 | [`references/oem-brew.md`](references/oem-brew.md) | OEM brew hook data-driven pattern; adding a new OEM vendor; OEM directories table; WirePlumber rules; known gaps |

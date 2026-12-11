@@ -124,28 +124,66 @@ EOF
 # 10-framework.sh — Framework 13 AMD audio jack fix
 # ---------------------------------------------------------------------------
 
-@test "10-framework: applies alsa.conf on Framework 13 AMD non-Fedora kernel" {
-    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
-    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
-    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
-    echo "ID=rhel" > "${WORKDIR}/etc/os-release"
-
-    run bash "${FRAMEWORK_HOOK}"
-    [ "${status}" -eq 0 ]
-    [ -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
-    grep -q "snd-hda-intel" "${WORKDIR}/etc/modprobe.d/alsa.conf"
-}
-
-@test "10-framework: removes alsa.conf on Framework 13 AMD Fedora kernel" {
+@test "10-framework: removes obsolete alsa.conf on Framework 13 AMD" {
     echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
     echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
     printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
     echo "ID=fedora" > "${WORKDIR}/etc/os-release"
-    echo "# old fix" > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+    echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
+        > "${WORKDIR}/etc/modprobe.d/alsa.conf"
 
     run bash "${FRAMEWORK_HOOK}"
     [ "${status}" -eq 0 ]
     [ ! -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
+}
+
+@test "10-framework: keeps a hand-written alsa.conf on Framework 13 AMD" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
+    echo "ID=fedora" > "${WORKDIR}/etc/os-release"
+    echo 'options snd-hda-intel model=headset-mic' > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
+}
+
+@test "10-framework: removes alsa.conf on Framework 13 AMD dakota" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
+    printf 'ID="bluefin-dakota"\nID_LIKE="org.gnome.os"\n' > "${WORKDIR}/etc/os-release"
+    echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
+        > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ ! -f "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
+}
+
+@test "10-framework: does not write alsa.conf on Framework 13 AMD dakota" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
+    printf 'ID="bluefin-dakota"\nID_LIKE="org.gnome.os"\n' > "${WORKDIR}/etc/os-release"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
+}
+
+@test "10-framework: removes alsa.conf on Framework 13 AMD regardless of os-release" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    printf 'vendor_id\t: AuthenticAMD\n' > "${WORKDIR}/proc/cpuinfo"
+    printf 'ID="centos"\nID_LIKE="rhel fedora"\n' > "${WORKDIR}/etc/os-release"
+    echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
+        > "${WORKDIR}/etc/modprobe.d/alsa.conf"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${WORKDIR}/etc/modprobe.d/alsa.conf" ]
 }
 
 # ---------------------------------------------------------------------------
