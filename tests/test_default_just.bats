@@ -102,6 +102,8 @@ _run_script() {
         GUM_EXITS="${WORKDIR}/gum-exits" \
         STUB_BIN="${WORKDIR}/bin" \
         NO_COLOR="${NO_COLOR_VALUE:-}" \
+        DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT_VALUE:-${WORKDIR}/no-such-dakota-secure-boot}" \
+        UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT_VALUE:-${WORKDIR}/no-such-utah-secure-boot}" \
         /usr/bin/bash "$1"
 }
 
@@ -219,6 +221,72 @@ _prepare_bios() {
 
     [[ "${output}" == *"universalblue"* ]]
     [[ "${output}" == *"Enroll MOK"* ]]
+}
+
+@test "enroll-secure-boot-key: requires an interactive terminal when dakota-secure-boot is installed" {
+    _extract_recipe enroll-secure-boot-key > "${WORKDIR}/enroll.sh"
+    _write_stub dakota-secure-boot
+
+    DAKOTA_SECURE_BOOT_VALUE="${WORKDIR}/bin/dakota-secure-boot" \
+        _run_script "${WORKDIR}/enroll.sh"
+
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"Interactive terminal required"* ]]
+    run grep -q "mokutil" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
+}
+
+@test "enroll-secure-boot-key: dispatches to dakota-secure-boot enroll on a tty" {
+    _extract_recipe enroll-secure-boot-key > "${WORKDIR}/enroll.sh"
+    _write_stub dakota-secure-boot
+
+    run python3 -c '
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execve("/usr/bin/bash", ["/usr/bin/bash", sys.argv[1]], {
+        "PATH": sys.argv[2],
+        "HOME": sys.argv[3],
+        "CALLS": sys.argv[4],
+        "DAKOTA_SECURE_BOOT": sys.argv[5],
+    })
+out = bytearray()
+while True:
+    try:
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        out.extend(chunk)
+    except OSError:
+        break
+_, status = os.waitpid(pid, 0)
+sys.stdout.buffer.write(out)
+sys.exit(os.waitstatus_to_exitcode(status))
+' "${WORKDIR}/enroll.sh" "${WORKDIR}/bin:/usr/bin:/bin" "${WORKDIR}" "${WORKDIR}/calls.log" "${WORKDIR}/bin/dakota-secure-boot"
+
+    [ "${status}" -eq 0 ]
+    run grep -Fq "sudo ${WORKDIR}/bin/dakota-secure-boot enroll" <<< "$(_calls)"
+    [ "${status}" -eq 0 ]
+    run grep -Fq "dakota-secure-boot enroll" <<< "$(_calls)"
+    [ "${status}" -eq 0 ]
+    run grep -q "mokutil" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
+}
+
+@test "enroll-secure-boot-key: refuses on Utah instead of importing the akmods key" {
+    _extract_recipe enroll-secure-boot-key > "${WORKDIR}/enroll.sh"
+    _write_stub utah-secure-boot
+
+    UTAH_SECURE_BOOT_VALUE="${WORKDIR}/bin/utah-secure-boot" \
+        _run_script "${WORKDIR}/enroll.sh"
+
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"There is no Utah Secure Boot key to enroll"* ]]
+    [[ "${output}" == *"ujust secure-boot-status"* ]]
+    run grep -q "mokutil" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
+    run grep -q "utah-secure-boot" <<< "$(_calls)"
+    [ "${status}" -ne 0 ]
 }
 
 # ------------------------------------------------------ toggle-user-motd

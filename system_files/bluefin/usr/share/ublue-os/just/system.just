@@ -133,3 +133,287 @@ check-sb-key:
     else
         echo "Not an EFI system — Secure Boot does not apply."
     fi
+
+# Show the Secure Boot setup: shim, boot entry, signing key, and lockdown
+[group('System')]
+secure-boot-status:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT:-/usr/libexec/dakota-secure-boot}"
+    UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT:-/usr/libexec/utah-secure-boot}"
+    if [ -x "${DAKOTA_SECURE_BOOT}" ]; then
+        exec sudo "${DAKOTA_SECURE_BOOT}" status
+    elif [ -x "${UTAH_SECURE_BOOT}" ]; then
+        exec "${UTAH_SECURE_BOOT}" status
+    else
+        echo "This image does not ship a Secure Boot helper." >&2
+        exit 1
+    fi
+
+# Check whether this system meets Easy Anti-Cheat for Linux v2 requirements
+[group('System')]
+check-anticheat:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT:-/usr/libexec/dakota-secure-boot}"
+    UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT:-/usr/libexec/utah-secure-boot}"
+    if [ -x "${DAKOTA_SECURE_BOOT}" ]; then
+        exec "${DAKOTA_SECURE_BOOT}" check
+    elif [ -x "${UTAH_SECURE_BOOT}" ]; then
+        exec "${UTAH_SECURE_BOOT}" anticheat
+    else
+        echo "This image does not ship a Secure Boot helper." >&2
+        exit 1
+    fi
+
+# Seal TPM disk unlock to the current boot state, after firmware or Secure Boot changes
+[group('System')]
+reseal-tpm-unlock:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT:-/usr/libexec/dakota-secure-boot}"
+    UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT:-/usr/libexec/utah-secure-boot}"
+    if [ -x "${DAKOTA_SECURE_BOOT}" ]; then
+        exec sudo "${DAKOTA_SECURE_BOOT}" reseal
+    elif [ -x "${UTAH_SECURE_BOOT}" ]; then
+        exec "${UTAH_SECURE_BOOT}" reseal
+    else
+        echo "This image does not ship a Secure Boot helper." >&2
+        exit 1
+    fi
+
+# Confirm you also experience an issue ("me too" with system context).
+# Usage: ujust confirm 531
+[group('System')]
+confirm issue_number:
+    #!/usr/bin/bash
+    set -euo pipefail
+
+    ISSUE="{{ issue_number }}"
+    IMAGE_INFO_FILE="${IMAGE_INFO_FILE:-/usr/share/ublue-os/image-info.json}"
+    IMAGE_NAME=""
+    IMAGE_TAG=""
+    if [[ -r "${IMAGE_INFO_FILE}" ]]; then
+        IMAGE_NAME="$(jq -r '.["image-name"] // empty' < "${IMAGE_INFO_FILE}")"
+        IMAGE_TAG="$(jq -r '.["image-tag"] // empty' < "${IMAGE_INFO_FILE}")"
+    fi
+    REPO="$("${UBLUE_IMAGE_REPO_BIN:-/usr/libexec/ublue-image-repo}" \
+        --default "projectbluefin/common" "${IMAGE_NAME}" "${IMAGE_TAG}")"
+
+    echo "📋 Confirming you also experience issue #${ISSUE}..."
+    echo ""
+
+    # Collect lightweight system fingerprint
+    BOOTC_JSON="$(sudo bootc status --json 2>/dev/null || echo '{}')"
+    BOOTED_IMAGE="$(echo "${BOOTC_JSON}" | jq -r '.status.booted.image.image.image // "unknown"')"
+    BOOTED_DIGEST="$(echo "${BOOTC_JSON}" | jq -r '.status.booted.imageDigest // "unknown"')"
+    KERNEL_VER="$(uname -r)"
+    ARCH="$(uname -m)"
+    FAILED_UNITS="$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null \
+                   | awk '{print $1}' | head -10 || echo "")"
+
+    MACHINE_ID_FILE="${MACHINE_ID_FILE:-/etc/machine-id}"
+    if [[ -r "${MACHINE_ID_FILE}" ]]; then
+        HOST_ID="$(printf 'ujust-confirm:%s' "$(cat "${MACHINE_ID_FILE}")" | sha256sum | cut -c1-8)"
+    else
+        HOST_ID="unknown"
+    fi
+
+    # Build the comment
+    COMMENT="$(cat <<EOF
+    ### ✋ I also experience this issue
+
+    | Field | Value |
+    |-------|-------|
+    | Image | \`${BOOTED_IMAGE}\` |
+    | Digest | \`${BOOTED_DIGEST}\` |
+    | Kernel | \`${KERNEL_VER}\` |
+    | Arch | \`${ARCH}\` |
+    | Device ID | \`${HOST_ID}\` |
+    EOF
+    )"
+    if [[ -n "${FAILED_UNITS}" ]]; then
+        COMMENT+="$(cat <<EOF
+
+    **Failed units:** $(echo "${FAILED_UNITS}" | tr '\n' ',' | sed 's/,$//')
+
+    EOF
+    )"
+    fi
+    COMMENT+="$(cat <<EOF
+
+    _Submitted via \`ujust confirm ${ISSUE}\`_
+
+    EOF
+    )"
+
+    # Show user what will be posted
+    echo "${COMMENT}"
+    echo ""
+
+    if ! gum confirm "Post this as a comment on issue #${ISSUE}?"; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    if gh auth status --active &>/dev/null; then
+        gh issue comment "${ISSUE}" --repo "${REPO}" --body "${COMMENT}"
+        echo ""
+        echo "✅ Confirmation posted on issue #${ISSUE}"
+    else
+        echo ""
+        if command -v wl-copy &>/dev/null; then
+            printf '%s' "${COMMENT}" | wl-copy
+            echo "📋 Copied to clipboard! Paste it as a comment on:"
+        else
+            echo "📋 Copy the text above and paste it as a comment on:"
+        fi
+        echo "  https://github.com/${REPO}/issues/${ISSUE}"
+        echo ""
+        echo "Or authenticate gh first: gh auth login"
+    fi
+
+# Verify that a fix works on your hardware after upgrading.
+# Usage: ujust verify 531
+[group('System')]
+verify issue_number:
+    #!/usr/bin/bash
+    set -euo pipefail
+
+    ISSUE="{{ issue_number }}"
+    IMAGE_INFO_FILE="${IMAGE_INFO_FILE:-/usr/share/ublue-os/image-info.json}"
+    IMAGE_NAME=""
+    IMAGE_TAG=""
+    if [[ -r "${IMAGE_INFO_FILE}" ]]; then
+        IMAGE_NAME="$(jq -r '.["image-name"] // empty' < "${IMAGE_INFO_FILE}")"
+        IMAGE_TAG="$(jq -r '.["image-tag"] // empty' < "${IMAGE_INFO_FILE}")"
+    fi
+    REPO="$("${UBLUE_IMAGE_REPO_BIN:-/usr/libexec/ublue-image-repo}" \
+        --default "projectbluefin/common" "${IMAGE_NAME}" "${IMAGE_TAG}")"
+
+    echo "🔍 Verifying fix for issue #${ISSUE}..."
+    echo ""
+
+    # Fetch issue context if gh is available
+    ISSUE_TITLE=""
+    VERIFY_STEPS=""
+    if gh auth status --active &>/dev/null; then
+        ISSUE_TITLE="$(gh issue view "${ISSUE}" --repo "${REPO}" --json title --jq '.title' 2>/dev/null || echo "")"
+        ISSUE_BODY="$(gh issue view "${ISSUE}" --repo "${REPO}" --json body --jq '.body' 2>/dev/null || echo "")"
+        # Extract verify-steps block (between ```verify and ```)
+        VERIFY_STEPS="$(echo "${ISSUE_BODY}" | sed -n '/^```verify/,/^```/p' | sed '1d;$d' || echo "")"
+    fi
+
+    if [[ -n "${ISSUE_TITLE}" ]]; then
+        echo "Issue: #${ISSUE} — ${ISSUE_TITLE}"
+        echo ""
+    fi
+
+    if [[ -n "${VERIFY_STEPS}" ]]; then
+        echo "── Verification steps from maintainer ──"
+        echo "${VERIFY_STEPS}"
+        echo "─────────────────────────────────────────"
+        echo ""
+        echo "Please check the steps above on your system."
+        echo ""
+    else
+        echo "No specific verify-steps found in the issue."
+        echo "Check whether the bug you experienced is still present after upgrading."
+        echo ""
+    fi
+
+    # Ask user for their verdict
+    VERDICT="$(gum choose "✅ Fixed — bug is gone" "❌ Still broken" "⚠️ Different behavior" "ℹ️ Cannot confirm (did not have the bug)")" || exit 0
+
+    case "${VERDICT}" in
+        *Fixed*) RESULT="fixed" ; EMOJI="✅" ;;
+        *broken*) RESULT="still-broken" ; EMOJI="❌" ;;
+        *Different*) RESULT="different" ; EMOJI="⚠️" ;;
+        *) RESULT="cannot-confirm" ; EMOJI="ℹ️" ;;
+    esac
+
+    # Collect system context
+    BOOTC_JSON="$(sudo bootc status --json 2>/dev/null || echo '{}')"
+    BOOTED_IMAGE="$(echo "${BOOTC_JSON}" | jq -r '.status.booted.image.image.image // "unknown"')"
+    BOOTED_DIGEST="$(echo "${BOOTC_JSON}" | jq -r '.status.booted.imageDigest // "unknown"')"
+    KERNEL_VER="$(uname -r)"
+    ARCH="$(uname -m)"
+
+    MACHINE_ID_FILE="${MACHINE_ID_FILE:-/etc/machine-id}"
+    if [[ -r "${MACHINE_ID_FILE}" ]]; then
+        HOST_ID="$(printf 'ujust-verify:%s' "$(cat "${MACHINE_ID_FILE}")" | sha256sum | cut -c1-8)"
+    else
+        HOST_ID="unknown"
+    fi
+
+    # Optional: collect relevant journal if user wants
+    JOURNAL_SNIPPET=""
+    if [[ "${RESULT}" == "still-broken" || "${RESULT}" == "different" ]]; then
+        if gum confirm "Include recent journal logs for debugging? (last 50 lines of relevant services)" --default=false; then
+            JOURNAL_SNIPPET="$(journalctl --no-pager -b -n 50 --priority=err..emerg 2>/dev/null \
+                | sed -E 's|/home/[^/[:space:]]+/|/home/<redacted>/|g' \
+                | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' || echo "")"
+        fi
+    fi
+
+    # Build the verification comment
+    COMMENT="$(cat <<EOF
+    ### ${EMOJI} Verification: **${RESULT}**
+
+    | Field | Value |
+    |-------|-------|
+    | Image | \`${BOOTED_IMAGE}\` |
+    | Digest | \`${BOOTED_DIGEST}\` |
+    | Kernel | \`${KERNEL_VER}\` |
+    | Arch | \`${ARCH}\` |
+    | Device ID | \`${HOST_ID}\` |
+    EOF
+    )"
+    if [[ -n "${JOURNAL_SNIPPET}" ]]; then
+        COMMENT+="$(cat <<EOF
+
+    <details><summary>Journal (errors, last 50 lines)</summary>
+
+    \`\`\`
+    ${JOURNAL_SNIPPET}
+    \`\`\`
+    </details>
+
+    EOF
+    )"
+    fi
+    COMMENT+="$(cat <<EOF
+
+    _Submitted via \`ujust verify ${ISSUE}\`_
+
+    EOF
+    )"
+
+    # Show user what will be posted
+    echo ""
+    echo "${COMMENT}"
+    echo ""
+
+    if ! gum confirm "Post this verification on issue #${ISSUE}?"; then
+        echo "Cancelled. You can paste the text above manually."
+        exit 0
+    fi
+
+    if gh auth status --active &>/dev/null; then
+        gh issue comment "${ISSUE}" --repo "${REPO}" --body "${COMMENT}"
+        echo ""
+        echo "✅ Verification posted on issue #${ISSUE}"
+        echo ""
+        echo "Thank you for helping confirm whether this fix works!"
+    else
+        echo ""
+        if command -v wl-copy &>/dev/null; then
+            printf '%s' "${COMMENT}" | wl-copy
+            echo "📋 Copied to clipboard! Paste it as a comment on:"
+        else
+            echo "📋 Copy the text above and paste it as a comment on:"
+        fi
+        echo "  https://github.com/${REPO}/issues/${ISSUE}"
+        echo ""
+        echo "Or authenticate gh first: gh auth login"
+    fi

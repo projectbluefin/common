@@ -49,6 +49,18 @@ setup() {
     [ "$output" = "projectbluefin/dakota" ]
 }
 
+@test "image-repo: utah routes to projectbluefin/utah" {
+    run "$RESOLVER" utah stable
+    [ "$status" -eq 0 ]
+    [ "$output" = "projectbluefin/utah" ]
+}
+
+@test "image-repo: utah-nvidia routes to projectbluefin/utah" {
+    run "$RESOLVER" utah-nvidia testing
+    [ "$status" -eq 0 ]
+    [ "$output" = "projectbluefin/utah" ]
+}
+
 @test "image-repo: unknown image falls back to caller default" {
     run "$RESOLVER" --default projectbluefin/common knuckle latest
     [ "$status" -eq 0 ]
@@ -82,15 +94,20 @@ setup() {
     IMAGE_NAME=dakota-nvidia IMAGE_TAG=stable run "$RESOLVER"
     [ "$status" -eq 0 ]
     [ "$output" = "projectbluefin/dakota" ]
+
+    IMAGE_NAME=utah-nvidia IMAGE_TAG=testing run "$RESOLVER"
+    [ "$status" -eq 0 ]
+    [ "$output" = "projectbluefin/utah" ]
 }
 
 # Structural invariant: no consumer may restate the routing grammar inline.
 @test "image-repo: consumers do not hardcode upstream repo routing" {
     local root="$BATS_TEST_DIRNAME/.."
     for consumer in \
-        "system_files/bluefin/usr/share/ublue-os/just/changelog.just"
+        "system_files/bluefin/usr/share/ublue-os/just/changelog.just" \
+        "system_files/bluefin/usr/share/ublue-os/just/system.just"
     do
-        run grep -c 'projectbluefin/\(bluefin-lts\|dakota\)"' "$root/$consumer"
+        run grep -c 'projectbluefin/\(bluefin-lts\|dakota\|utah\)"' "$root/$consumer"
         [ "$output" = "0" ]
     done
 }

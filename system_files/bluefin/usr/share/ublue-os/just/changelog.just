@@ -25,5 +25,13 @@ changelogs:
         echo "$CONTENT" | glow -p
     else
         echo "WARN: Could not find a release specific to your image"
-        curl -Ls "https://api.github.com/repos/${REPO}/releases/latest" | jq -r ".body" | glow -p
+        # A repo with no releases (projectbluefin/utah today) answers 404 here;
+        # `// empty` keeps jq from printing "null".
+        LATEST="$(curl -Ls "https://api.github.com/repos/${REPO}/releases/latest" | jq -r '.body // empty')"
+        if [[ -n "${LATEST}" ]]; then
+            echo "$LATEST" | glow -p
+        else
+            echo "No release notes are published for ${REPO}."
+            echo "See https://github.com/${REPO}/commits for recent changes."
+        fi
     fi
