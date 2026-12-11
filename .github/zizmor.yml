@@ -16,6 +16,13 @@
 # in the same file still fails the check.
 
 rules:
+  unpinned-uses:
+    config:
+      policies:
+        # The shared onboarding check accepts only the managed @v1 ref for the
+        # issue lifecycle caller. Everything else stays SHA-pinned.
+        projectbluefin/actions/.github/workflows/reusable-issue-lifecycle.yml: ref-pin
+        "*": hash-pin
   dangerous-triggers:
     ignore:
       # Prow needs a write token for fork pull requests so it can label and
@@ -23,3 +30,6 @@ rules:
       # code; the reusable workflow only checks out cncf/prow-github-actions.
       - prow.yml:15 # issue_comment
       - prow.yml:20 # pull_request_target
+      # Issue lifecycle: comments only re-run the label reconcile. The reusable
+      # workflow checks out the default branch, never pull request code.
+      - issue-lifecycle.yml:10 # issue_comment
