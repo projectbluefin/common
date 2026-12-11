@@ -6,7 +6,7 @@ LIBSETUP="${LIBSETUP:-/usr/lib/ublue/setup-services/libsetup.sh}"
 SYSROOT="${SYSROOT:-}"
 source "${LIBSETUP}"
 
-version-script-check framework system 3 || exit 0
+version-script-check framework system 4 || exit 0
 
 set -xe
 
@@ -34,23 +34,16 @@ fi
 if [[ "$VEN_ID" == "Framework" && "$SYS_ID" == "Laptop 13 ("* ]]; then
     echo "Framework Laptop 13 detected"
 
-    # 3.5mm audio jack fix: behavior depends on kernel generation.
-    # Fedora kernel (bluefin): fix is no longer needed — kernel handles it natively.
-    #   Remove the file if a previous version of this script left it.
-    # CentOS/RHEL kernel (bluefin-lts): fix is still required on AMD Framework 13.
-    #   Ensure the file is present.
+    # 3.5mm audio jack fix: obsolete on modern kernels (native ALC295 quirks
+    # are upstream and current Framework docs no longer recommend alsa.conf).
+    # The forced index=1,0 slot order collides with other sound cards (e.g.
+    # snd_pcsp on dakota takes slot 0), causing snd_hda_intel to fail probing.
+    # Remove the file only if it holds the line a previous version of this
+    # script wrote; leave a hand-written alsa.conf alone.
     if [[ "AuthenticAMD" == "$CPU_VENDOR" ]]; then
-        if grep -q "^ID=fedora" "${SYSROOT}/etc/os-release" 2>/dev/null; then
-            if [[ -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-                echo "Removing obsolete 3.5mm audio jack fix (Fedora kernel handles this natively)"
-                rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
-            fi
-        else
-            if [[ ! -f "${SYSROOT}/etc/modprobe.d/alsa.conf" ]]; then
-                echo "Applying 3.5mm audio jack fix for non-Fedora kernel"
-                echo 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' \
-                    > "${SYSROOT}/etc/modprobe.d/alsa.conf"
-            fi
+        if grep -qxF 'options snd-hda-intel index=1,0 model=auto,dell-headset-multi' "${SYSROOT}/etc/modprobe.d/alsa.conf" 2>/dev/null; then
+            echo "Removing obsolete 3.5mm audio jack fix"
+            rm -f "${SYSROOT}/etc/modprobe.d/alsa.conf"
         fi
     fi
 
@@ -77,4 +70,4 @@ fi
 
 # Record success only after the body ran, so a failing first-boot hook retries
 # next boot instead of being permanently skipped.
-version-script-commit framework system 3
+version-script-commit framework system 4

@@ -1,6 +1,6 @@
 # OEM Hardware Hooks — Hook Patterns and Migration Guide
 
-Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; kernel-aware modprobe fixes; colormgr subcommands.
+Part of [oem-hardware-hooks](../SKILL.md) — version-script safe/anti-patterns; migrating a hook from bluefin to common; retiring obsolete hardware workarounds; colormgr subcommands.
 
 ---
 
@@ -74,23 +74,11 @@ Confirm the exact path before filing the cleanup issue.
 
 ---
 
-## Kernel-aware modprobe fixes
+## Retiring obsolete hardware workarounds
 
-Some hardware workarounds are kernel-specific. Always check `/etc/os-release` before applying or removing modprobe flags:
+When retiring a hardware workaround in a versioned hook, keep an explicit cleanup step (such as `rm -f` on the file or `rpm-ostree kargs --delete-if-present`) for machines that already ran an earlier version, and bump the hook's `version-script-check`/`version-script-commit` version so existing machines re-run once and clean up.
 
-```bash
-if grep -q "^ID=fedora" /etc/os-release 2>/dev/null; then
-    # Fedora kernel — native support, remove obsolete flag
-else
-    # Non-Fedora kernel (e.g. bluefin-lts on CentOS/RHEL) — flag still needed
-fi
-```
-
-**Example:** AMD Framework 13 audio jack (`/etc/modprobe.d/alsa.conf`):
-- Fedora kernel: handles natively → remove the file if it exists
-- CentOS/RHEL kernel (bluefin-lts): still requires `options snd-hda-intel index=1,0 model=auto,dell-headset-multi`
-
-Without this check, a common hook that removes the file will break AMD Framework 13 audio on bluefin-lts.
+For example, `10-framework.sh` previously wrote `/etc/modprobe.d/alsa.conf` (`options snd-hda-intel index=1,0 model=auto,dell-headset-multi`) for AMD Framework 13. Modern kernels include native Realtek ALC295 quirks, and on kernels with `snd_pcsp` (such as Dakota) the forced `index=1,0` collides with slot 0 and prevents `snd_hda_intel` from probing (projectbluefin/common#1873). Removing the file when it still holds that exact line (a hand-written `alsa.conf` is kept) and bumping the hook version cleans up affected systems on the next boot.
 
 ---
 
