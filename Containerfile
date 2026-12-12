@@ -7,7 +7,7 @@ RUN go build -ldflags="-s -w" -o /uwelcome .
 
 FROM docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS build
 
-COPY --from=ghcr.io/projectbluefin/bluefin-wallpapers-gnome:latest@sha256:098e364fadaad02f437527de0ced4460dc5f6418388c1d22a5253d43a8a09c39 / /out/bluefin/usr/share
+COPY --from=ghcr.io/projectbluefin/bluefin-wallpapers-gnome:latest@sha256:e8cf0f17d734099cf1381e8108518273493e258f11936831faadc924cd46b5b5 / /out/bluefin/usr/share
 
 RUN apk add just curl
 
