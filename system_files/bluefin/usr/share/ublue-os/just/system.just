@@ -102,6 +102,52 @@ bazaar-preview $source=invocation_directory():
     fi
     echo "Bazaar preview updated and launched in background."
 
+# Install gnomad, the GNOME color-scheme and wallpaper TUI, with tinty/gowall and set up shell theming
+# The gnomad and tinty formulae live in ublue-os/tap; gowall comes from homebrew-core.
+[group('System')]
+install-gnomad:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    brew tap ublue-os/tap
+    brew trust ublue-os/tap
+    brew install ublue-os/tap/gnomad
+
+    # Let Flatpak apps see the generated GTK CSS and themes (gnomad writes both)
+    if command -v flatpak >/dev/null 2>&1; then
+        flatpak override --user --filesystem=xdg-config/gtk-3.0
+        flatpak override --user --filesystem=xdg-config/gtk-4.0
+        flatpak override --user --filesystem=xdg-data/themes
+    fi
+
+    # GNOME Shell only reads gnomad's shell theme through the User Themes extension
+    USER_THEMES_ID="user-theme@gnome-shell-extensions.gcampax.github.com"
+    THEMES_EXTENSION_FOUND=0
+    if gnome-extensions show "${USER_THEMES_ID}" >/dev/null 2>&1; then
+        THEMES_EXTENSION_FOUND=1
+        gnome-extensions enable "${USER_THEMES_ID}" || THEMES_EXTENSION_FOUND=0
+    fi
+    if [ "${THEMES_EXTENSION_FOUND}" -ne 1 ]; then
+        echo "WARNING: User Themes extension not available (${USER_THEMES_ID})."
+        echo "Install gnome-shell-extension-user-theme (or find User Themes in Extension Manager), then run:"
+        echo "  gnome-extensions enable ${USER_THEMES_ID}"
+    fi
+
+    # Generate the shell/GTK theme headlessly with gnomad's default dark scheme, then select it
+    if gnomad --apply base16-gruvbox-dark-hard; then
+        if [ "${THEMES_EXTENSION_FOUND}" -eq 1 ]; then
+            gsettings set org.gnome.shell.extensions.user-theme name "gnomad"
+        fi
+    else
+        echo "WARNING: could not generate the gnomad theme automatically."
+        echo "Run \`gnomad\` and pick a scheme, then select the 'gnomad' shell theme in GNOME Tweaks."
+    fi
+
+    echo ""
+    echo "gnomad installed. Next steps:"
+    echo "  - Run \`gnomad\` to browse and apply color schemes (wallpaper features are opt-in via ~/.config/gnomad/config.toml)"
+    echo "  - Choose which apps tinty themes in ~/.config/tinted-theming/tinty/config.toml, then run \`tinty sync\`"
+    echo "  - Log out and back in so GNOME Shell picks up the new theme"
+
 # Check Secure Boot status and key enrollment
 [group('System')]
 check-sb-key:
