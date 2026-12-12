@@ -147,6 +147,14 @@ jobs:
             "containers-storage:${{ env.IMAGE_NAME }}:${{ steps.generate-tags.outputs.local_tag }}"
 
       - name: Scan image for CVEs
+        id: scan
+        # The scan must gate this check (see the results check below), but the step
+        # also uploads SARIF with the installation token. The code-scanning API is
+        # shared by every projectbluefin workflow and answers 429 ("API rate limit
+        # exceeded for installation") during busy periods, which failed the required
+        # Build check on every open PR (#1878). A reporting upload is not a build
+        # failure; the scan's own fail-closed results check still runs.
+        continue-on-error: true
         if: env.BUILD_REQUIRED == 'true' && github.event_name != 'merge_group'
         uses: projectbluefin/actions/bootc-build/scan-image@996f0e14d3a74b4b6bc91db7f0c285daf9903a8e # v1
         with:
@@ -154,6 +162,23 @@ jobs:
           severity-threshold: CRITICAL
           exit-code: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Require CVE scan results
+        # scan-image fails closed when Trivy produces no results or an unparsable
+        # report: CVE status is then UNKNOWN, not clean. The action writes
+        # scan-image-critical-findings.json only after it parses trivy-results.json,
+        # so require both files to keep that fatal while tolerating the SARIF upload
+        # failure above.
+        if: env.BUILD_REQUIRED == 'true' && github.event_name != 'merge_group'
+        shell: bash
+        env:
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ ! -s trivy-results.json || ! -s scan-image-critical-findings.json ]]; then
+            echo "::error::Trivy results missing or unparseable (scan step outcome: ${SCAN_OUTCOME}). CVE status is UNKNOWN, not clean."
+            exit 1
+          fi
 
       - name: Push image
         id: push
