@@ -103,6 +103,8 @@ def test_blocklisted_apps_stay_out_of_curated_content():
     assert "com.epicgames.launcher" in pinned_ids
     assert "com.epicgames.eglv2" not in curated_ids
     assert "com.epicgames.eglv2" not in pinned_ids
+    # Flathub's MEGAsync is an outdated EOL build; the maintained one ships on FlatPark.
+    assert "nz.mega.MEGAsync" in blocked_ids
 
 
 def test_bazaar_config_valid():

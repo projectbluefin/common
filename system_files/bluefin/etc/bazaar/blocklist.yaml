@@ -9,3 +9,4 @@ blocklists:
     - org.gnu.emacs
     - org.freedesktop.fwupd
     - io.github.kolunmi.Bazaar
+    - nz.mega.MEGAsync
