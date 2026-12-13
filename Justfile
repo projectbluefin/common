@@ -55,6 +55,7 @@ test:
     bats tests/test_udev_rules.bats
     bats tests/test_projectbluefin_countme.bats
     bats tests/test_flatpak_preinstall_unit.bats
+    bats tests/test_uupd_units.bats
 
 # Preview Bazaar config from this checkout on the local machine
 bazaar-preview:
