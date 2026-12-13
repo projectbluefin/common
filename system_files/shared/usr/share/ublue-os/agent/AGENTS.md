@@ -55,7 +55,7 @@ system itself. Here is where to look and what actually works:
 ## What to do when asked to change something
 
 1. Confirm the task belongs here. Common is the shared OCI layer consumed by
-   Bluefin, Bluefin-LTS, and Dakota; a change here reaches every variant. If the
+   Dakota and Utah; a change here reaches every variant. If the
    task is specific to one variant, it belongs in that variant's repository,
    not here.
 2. Gather evidence: read the relevant bundled skill, run the read-only commands

@@ -1,14 +1,14 @@
 # Project Bluefin factory
 
-`common` provides the shared OCI layer consumed by `bluefin`, `bluefin-lts`,
-and `dakota`. Those repositories own their image builds and promotion.
+`common` provides the shared OCI layer consumed by `dakota` and `utah`. Those
+repositories own their image builds and promotion.
 
 ## Ownership
 
 | Repository | Responsibility |
 |---|---|
 | `common` | Shared image content and local validation |
-| `bluefin`, `bluefin-lts`, `dakota` | Downstream images and stream promotion |
+| `dakota`, `utah` | Downstream images and stream promotion |
 | `actions` | Reusable GitHub Actions |
 | `testsuite` | End-to-end image tests |
 | `iso`, `bootc-installer`, `knuckle` | Installation media and installers |
@@ -27,9 +27,9 @@ and `dakota`. Those repositories own their image builds and promotion.
   assigns work but does not grant acceptance or merge authority. See
   [labels and commands](../skills/label-workflow.md).
 - Preserve native reviews, checks, and merge queues. Do not use direct-main,
-  REST-merge, or admin-bypass routes. Stable-image promotion in `bluefin`,
-  `bluefin-lts`, and `dakota` requires the `factory-operations` environment's
-  two maintainer approvals.
+  REST-merge, or admin-bypass routes. Stable-image promotion in `dakota` and
+  `utah` requires the `factory-operations` environment's two maintainer
+  approvals.
 - Design, security, ownership/protection changes, and cross-repo breakage
   require [human decisions](../skills/human-gates.md).
 

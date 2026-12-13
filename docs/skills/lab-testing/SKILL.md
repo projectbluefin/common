@@ -13,7 +13,7 @@ dependencies: []
 tags: [lab, testing, kubevirt]
 description: >-
   KubeVirt lab testing for common. Use when testing a common PR against
-  bluefin, bluefin-lts, or dakota on ghost.
+  dakota or utah on ghost.
 metadata:
   type: reference
 ---
@@ -22,7 +22,7 @@ metadata:
 # Lab Testing — common layer on KubeVirt
 
 `projectbluefin/common` is the shared OCI layer consumed by every downstream variant.
-A regression in `system_files/shared/` breaks bluefin, bluefin-lts, AND dakota simultaneously.
+A regression in `system_files/shared/` breaks dakota AND utah simultaneously.
 Lab testing on ghost catches what GitHub Actions E2E cannot: KVM-backed full boots,
 real systemd unit activation, services that need device nodes, and cold-start timing.
 
@@ -45,11 +45,11 @@ Neither replaces the other. Lab tests run on demand; E2E runs on every push.
 
 | Changed path | Lab variants to test |
 |---|---|
-| `system_files/shared/**` | bluefin + lts + dakota (all three) |
-| `system_files/bluefin/**` | bluefin + lts |
-| dconf / GNOME settings | bluefin + lts (dakota GNOME stack is BST-sourced) |
-| `just/`, `Justfile`, `*.just` | all three (ujust ships to all variants) |
-| `Containerfile` changes | all three |
+| `system_files/shared/**` | dakota + utah (all variants) |
+| `system_files/bluefin/**` | utah (and dakota where overlaid) |
+| dconf / GNOME settings | utah (dakota GNOME stack is BST-sourced) |
+| `just/`, `Justfile`, `*.just` | all variants (`ujust` ships to all variants) |
+| `Containerfile` changes | all variants |
 
 ## Posting lab results
 
@@ -122,8 +122,8 @@ The lab catches:
 For each failed unit or journal error found:
 
 1. Identify which `system_files/` path owns the unit or config
-2. Determine affected variants (shared → all three; bluefin/ → bluefin+lts)
+2. Determine affected variants (`shared/` → all variants; `bluefin/` → GNOME variants)
 3. File in the owning repo with label `bug`:
    - `common` if the unit/config ships from `system_files/`
-   - `bluefin`/`bluefin-lts`/`dakota` if it's variant-specific
+   - `dakota`/`utah` if it's variant-specific
 4. Include: variant name, kernel version, exact journal lines, workflow name

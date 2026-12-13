@@ -48,21 +48,6 @@ distrobox enter cuda-dev
 
 ## Updating driver or toolkit versions
 
-### bluefin / bluefin-lts
-
-The driver version is controlled by `ublue-os/akmods` upstream. To pick up a new driver:
-1. Wait for `ghcr.io/ublue-os/akmods-nvidia-open:<flavor>-<fedora>-<kernel>` to update
-2. Renovate or a manual PR bumps the `KERNEL` ARG in the Containerfile, which pulls the
-   matching akmods OCI
-3. The driver version in the image tracks the akmods bundle automatically
-
-To update `nvidia-container-toolkit-base` in bluefin: it comes from NVIDIA's official RPM
-repo and is installed without version pinning, so it tracks latest stable automatically
-on each image rebuild. If a specific version is needed:
-```bash
-dnf5 -y install nvidia-container-toolkit-base-${VERSION}
-```
-
 ### dakota
 
 Update `ref:` in `elements/bluefin-nvidia/nvidia-container-toolkit.bst` to the new tagged

@@ -93,9 +93,8 @@ Server: Project Bluefin (`1345470678408626206`)
 ## Release commands (#releases, Maintainer role only)
 
 ```
-!release bluefin          — dispatches execute-release.yml on bluefin/main
-!release bluefin-lts      — dispatches execute-release.yml on bluefin-lts/main
 !release dakota           — dispatches execute-release.yml on dakota/main
+!release utah             — dispatches execute-release.yml on utah/main
 !release common           — dispatches release.yml on common/main
 ```
 
@@ -105,7 +104,7 @@ Each release = one Forum thread. Created by `discord-release-notify` composite a
 at the end of `reusable-execute-release.yml`.
 
 Thread opener (creates the thread):
-- Title: `<repo> <tag>` (e.g. `bluefin v20250624.0`)
+- Title: `<repo> <tag>` (e.g. `dakota v20250624.0`)
 - Embed: green, clickable title linking to GitHub release, ISO timestamp
 - `allowed_mentions: {"parse": []}` — prevents @everyone injection
 

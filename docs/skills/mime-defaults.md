@@ -25,8 +25,7 @@ metadata:
 
 `system_files/bluefin/etc/xdg/mimeapps.list` is the shared MIME default-application layer for Bluefin variants that consume `system_files/bluefin/`:
 
-- **bluefin** — `Containerfile` copies `system_files/bluefin`
-- **bluefin-lts** — `Containerfile` copies `system_files/bluefin`
+- **utah** — `Containerfile` copies `system_files/bluefin`
 - **dakota** — BuildStream-based, inherits `gnome-build-meta` defaults; intentionally out of scope for this file
 
 ## Why this layer

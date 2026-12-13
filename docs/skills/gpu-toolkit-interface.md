@@ -45,7 +45,7 @@ the interface; vendor-specific layers are specializations.
 
 ## The six-capability interface
 
-Every GPU vendor toolkit integration in `common` / `bluefin` / `dakota` must provide:
+Every GPU vendor toolkit integration in `common` / `dakota` / `utah` must provide:
 
 ### 1. Kernel argument management
 
@@ -53,10 +53,10 @@ Every GPU vendor toolkit integration in `common` / `bluefin` / `dakota` must pro
 |-------------|--------|
 | Declarative kargs | Vendor-specific kernel arguments expressed in `kargs.d/<vendor>.toml` under the image layer |
 | No mutation at runtime | kargs must be baked at image build time, not mutated by scripts at runtime |
-| No duplicates across layers | A karg defined in `common` must not be redefined in `bluefin` or `bluefin-lts` |
+| No duplicates across layers | A karg defined in `common` must not be redefined in `dakota` or `utah` |
 
 **NVIDIA implementation**: `kargs.d/00-nvidia.toml` in the downstream NVIDIA layers of
-`bluefin-lts` and `dakota`. `common` itself carries no NVIDIA kargs; those repos are the
+`dakota` and `utah`. `common` itself carries no NVIDIA kargs; those repos are the
 reference implementations for this capability.
 
 **AMD gap**: ROCm does not require special kargs for standard consumer cards, but the pattern must be defined even if empty.
@@ -71,7 +71,7 @@ reference implementations for this capability.
 | Preset | An 80-series preset enables the service and path units at first-boot |
 
 **NVIDIA implementation** (downstream — these files live in the NVIDIA layers of
-`bluefin-lts` and `dakota`, not in `common`):
+`dakota` and `utah`, not in `common`):
 - `nvidia-cdi-refresh.service` + `nvidia-cdi-refresh.path`
 - `80-nvidia-container-toolkit.preset`
 - Spec written to `/var/run/cdi/nvidia.yaml`
@@ -146,7 +146,7 @@ system_files/
 
 Note: the full NVIDIA reference implementation spans repos. The CDI refresh
 units, `80-nvidia-container-toolkit.preset`, and NVIDIA kargs live in the
-downstream NVIDIA layers of `bluefin-lts` and `dakota`. AMD should follow the
+downstream NVIDIA layers of `dakota` and `utah`. AMD should follow the
 same split: vendor-neutral pieces in `common`, boot/CDI wiring downstream.
 
 ---

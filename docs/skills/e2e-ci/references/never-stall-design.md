@@ -14,12 +14,12 @@ It then filters by workflow name. Two requirements must both hold for the gate t
 
 `workflow_run` triggers always evaluate the workflow file from the **default branch** (main). A fix to `post-testing-e2e.yml` or `post-merge-e2e.yml` only takes effect when it reaches main. Putting the fix only on `testing` has no effect.
 
-`post-testing-e2e.yml` (bluefin) and `post-merge-e2e.yml` (bluefin-lts) must have `branches: [main, testing]` in their `workflow_run` trigger:
+`post-testing-e2e.yml` and `post-merge-e2e.yml` must have `branches: [main, testing]` in their `workflow_run` trigger:
 
 ```yaml
 on:
   workflow_run:
-    workflows: ["Testing Images"]   # or "Build Bluefin LTS"
+    workflows: ["Testing Images"]
     types: [completed]
     branches: [main, testing]       # testing branch must be included
 ```
@@ -38,7 +38,6 @@ Without a feedback trigger, `promote-testing-to-main.yml` only re-runs on the ne
 Add a `workflow_run` trigger to `promote-testing-to-main.yml` in **each image repo**:
 
 ```yaml
-# bluefin
 on:
   push:
     branches: [testing]
@@ -47,14 +46,6 @@ on:
   workflow_dispatch:
   workflow_run:
     workflows: ["Post-Testing E2E"]        # must match the exact workflow name
-    types: [completed]
-    branches: [testing]
-```
-
-```yaml
-# bluefin-lts
-  workflow_run:
-    workflows: ["Post-Merge E2E — Testing Parity"]
     types: [completed]
     branches: [testing]
 ```
@@ -73,12 +64,12 @@ The `reusable-release-gate.yml` in `projectbluefin/actions` uses a three-pattern
   )
 ```
 
-The third pattern matches `"post-merge e2e"` (with hyphen). LTS's workflow is named `Post-Merge E2E — Testing Parity`, which lowercases to `post-merge e2e — testing parity`. The selector uses `contains("post-merge e2e")` — **hyphenated, not spaced**. A space instead of a hyphen (`"post merge e2e"`) will never match and permanently blocks LTS promotions.
+The third pattern matches `"post-merge e2e"` (with hyphen). The selector uses `contains("post-merge e2e")` — **hyphenated, not spaced**. A space instead of a hyphen (`"post merge e2e"`) will never match.
 
-### Gate bootstrap for bluefin (circular dependency)
+### Gate bootstrap for testing-first repos (circular dependency)
 
-Bluefin enforces all PRs target `testing` (enforced by `Check PR base branch` CI). `workflow_run` trigger fixes on `testing` don't activate until they reach `main` via promotion. But promotion requires E2E. This is circular.
+Repos that enforce all PRs target `testing` (enforced by `Check PR base branch` CI) can hit a bootstrap dependency: `workflow_run` trigger fixes on `testing` don't activate until they reach `main` via promotion, and promotion requires E2E.
 
 Breaking it:
 - **First cycle only:** a maintainer must comment `/e2e` on the open promotion PR (`auto/promote-testing-to-main`) to manually trigger E2E evidence. Once it passes and the first promotion completes, the fix lands on main and the system is self-sustaining.
-- LTS and dakota have no circular dependency — their PRs target `main` directly.
+- Repos where CI PRs target `main` directly have no circular dependency.

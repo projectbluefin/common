@@ -31,7 +31,7 @@ contract, shellcheck requirements, and what belongs here vs upstream.
 ## When to Use
 
 - Adding new hardware-specific first-boot behavior to `projectbluefin/common`
-- Migrating a hook from a downstream repo (bluefin, bluefin-lts) into common
+- Migrating a hook from a downstream repo (dakota, utah) into common
 - Debugging a hook that burned its stamp prematurely or never ran
 - Adding a new OEM vendor to the data-driven `20-oem-brew.sh` hook
 
@@ -104,7 +104,7 @@ source /usr/lib/ublue/setup-services/libsetup.sh
 
 **Move to common when the hook:**
 - Has no Fedora/Bluefin-version-specific dependency
-- Should apply to ALL variants including bluefin-lts
+- Should apply to ALL variants (dakota, utah)
 - Is pure hardware detection (DMI vendor/product, CPU vendor, BIOS version)
 
 **Leave in the downstream repo when the hook:**
@@ -142,7 +142,6 @@ Before closing any OEM hook PR:
 - [ ] `shellcheck -e SC2207` passes on all modified `*.sh` files
 - [ ] `version-script-check` called **after** all transient preconditions are checked, and `version-script-commit` at the end of the body
 - [ ] Version number matches downstream when migrating (not bumped)
-- [ ] `bluefin-lts` path structure confirmed (`system_files/usr/share/...` — no `shared/` prefix)
 - [ ] `just check` and `pre-commit run --all-files` pass clean
 
 ---
@@ -151,5 +150,5 @@ Before closing any OEM hook PR:
 
 | Reference | Description |
 |---|---|
-| [`references/hook-patterns.md`](references/hook-patterns.md) | version-script safe/anti-patterns; migrating a hook from bluefin to common; retiring obsolete hardware workarounds; colormgr subcommands |
+| [`references/hook-patterns.md`](references/hook-patterns.md) | version-script safe/anti-patterns; migrating a hook from downstream to common; retiring obsolete hardware workarounds; colormgr subcommands |
 | [`references/oem-brew.md`](references/oem-brew.md) | OEM brew hook data-driven pattern; adding a new OEM vendor; OEM directories table; WirePlumber rules; known gaps |

@@ -25,7 +25,7 @@ cat /usr/lib/udev/rules.d/99-uupd-on-ac.rules 2>/dev/null || echo "MISSING"
 systemctl cat uupd-on-ac.service 2>/dev/null || echo "MISSING"
 ```
 
-**Step 2 — merge PR, wait for rebuild** (`bluefin:testing` rebuilds automatically on push to main)
+**Step 2 — merge PR, wait for rebuild** (`dakota:testing` rebuilds automatically on push to main)
 
 **Step 3 — verify delta** (post-merge, on new testing image):
 
@@ -41,7 +41,7 @@ systemctl cat uupd-on-ac.service                             # new unit
 
 ### Worked example — PR #768 (uupd AC-aware scheduling)
 
-**Baseline state** (bluefin:testing before PR, workflow `pr768-uupd-baseline-lxknq`):
+**Baseline state** (`dakota:testing` before PR, workflow `pr768-uupd-baseline-lxknq`):
 
 | Artifact | Baseline state |
 |---|---|
@@ -79,7 +79,7 @@ systemctl cat uupd.service | grep '\[Install\]'  # should be absent (timer-drive
 
 ### Worked example — PR #767 (flatpak appstream every-boot)
 
-**Baseline state** (bluefin:testing, 3 workflows, all Succeeded):
+**Baseline state** (`dakota:testing`, 3 workflows, all Succeeded):
 
 | Artifact | Baseline state |
 |---|---|

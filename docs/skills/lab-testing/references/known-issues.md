@@ -12,7 +12,7 @@ Standing gotchas and infrastructure quirks referenced from [`../SKILL.md`](../SK
 - [toggle-testing-rebase and migration-upgrade-test only live on cluster](#toggle-testing-rebase-and-migration-upgrade-test-only-live-on-cluster)
 - [ublue-os image package inventory](#ublue-os-image-package-inventory)
 - [Observed disk check behaviour](#observed-disk-check-behaviour)
-- [Known issue: BIB disk builds fail for bluefin-lts and dakota — SELinux PCRE2 mismatch](#known-issue-bib-disk-builds-fail-for-bluefin-lts-and-dakota---selinux-pcre2-mismatch)
+- [Known issue: BIB disk builds fail for dakota — SELinux PCRE2 mismatch](#known-issue-bib-disk-builds-fail-for-dakota---selinux-pcre2-mismatch)
 - [BST build timing (dakota)](#bst-build-timing-dakota)
 - [PR-specific composed image lab testing](#pr-specific-composed-image-lab-testing)
 - [Namespaces for VMIs](#namespaces-for-vmis)
@@ -22,8 +22,6 @@ Standing gotchas and infrastructure quirks referenced from [`../SKILL.md`](../SK
 ## Nightly smoke as baseline
 
 The nightly CronWorkflows run at:
-- `nightly-smoke`: 02:00 UTC — `bluefin:latest`, suites `smoke,system`
-- `nightly-smoke-lts`: 02:30 UTC — `bluefin:lts`, suites `smoke,system`
 - `nightly-dakota`: 03:00 UTC — dakota default, suites `smoke,system`
 
 If a nightly is failing, that is the most urgent signal. Check with:
@@ -131,15 +129,11 @@ Argo CD will NOT overwrite these (no conflicting GitOps definition exists), but 
 managed and will be lost if the cluster is reset. File a PR to testing-lab to add them to
 `argo/workflow-templates/`. See testing-lab#220 tracker thread for context.
 
-## ublue-os image package inventory
+## ublue-os historical image package inventory
 
-Only two historical container packages existed under the `ublue-os` org:
+Two historical container packages existed under the `ublue-os` org for migration testing:
 - `ublue-os/bluefin` — main non-NVIDIA
 - `ublue-os/bluefin-nvidia` — NVIDIA variant
-
-There is NO `ublue-os/bluefin-lts` or LTS NVIDIA package. LTS-to-projectbluefin migration
-testing is not possible from a ublue-os source image. Migration tests only cover the main
-and NVIDIA variants.
 
 ## Observed disk check behaviour
 
@@ -155,7 +149,7 @@ against the golden disk. Two outcomes observed:
 `skopeo inspect` can fail transiently on rate limits or network hiccups — this
 treats the disk as stale and triggers a rebuild, adding ~10 min. Expected occasionally.
 
-## Known issue: BIB disk builds fail for bluefin-lts and dakota — SELinux PCRE2 mismatch
+## Known issue: BIB disk builds fail for dakota — SELinux PCRE2 mismatch
 
 **Tracking:** [testing-lab#220](https://github.com/projectbluefin/testing-lab/issues/220)
 
@@ -167,16 +161,15 @@ CalledProcessError: setfiles returned non-zero exit status 255
 ```
 
 **Root cause:** `quay.io/centos-bootc/bootc-image-builder:latest` ships `setfiles`/PCRE2 10.44.
-`bluefin-lts:testing`, `bluefin-lts:lts`, and the dakota BST image ship an SELinux policy
-compiled for PCRE2 10.46. The version mismatch causes `org.osbuild.selinux` to fail.
+The dakota BST image ships an SELinux policy compiled for PCRE2 10.46. The version mismatch
+causes `org.osbuild.selinux` to fail.
 
-**Affected:** All `bluefin-lts-*` and `dakota-qa-*` golden disk builds.
-**Unaffected:** `bluefin:testing` and `bluefin:stable` (older SELinux policy, PCRE2 10.44 compatible).
+**Affected:** All `dakota-qa-*` golden disk builds.
 
 **Fix:** Update `bib-img-build` WorkflowTemplate to a newer `bootc-image-builder` image
-that ships PCRE2 ≥ 10.46. Until fixed, skip all LTS and dakota lab tests that require BIB.
+that ships PCRE2 ≥ 10.46. Until fixed, skip dakota lab tests that require BIB.
 
-**Workaround:** None available server-side. `bluefin` (non-LTS) tests still work.
+**Workaround:** None available server-side.
 
 ## BST build timing (dakota)
 
@@ -328,7 +321,7 @@ a PR has the `lab-test` label. This auto-triggered run uses:
 - `containerdisk-tag: testing` (existing pre-built disk)
 
 The auto-triggered run passes quickly (the `testing` containerdisk exists) but tests
-the **base bluefin:testing** image, NOT the PR's new files. It confirms the VM boots
+the **base `:testing`** image, NOT the PR's new files. It confirms the VM boots
 and smoke tests pass, but cannot verify PR-specific artifacts.
 
 To verify PR-specific changes (new units, udev rules, drop-ins), you must:
@@ -339,14 +332,12 @@ To verify PR-specific changes (new units, udev rules, drop-ins), you must:
 
 | Variant | VM namespace |
 |---|---|
-| bluefin | `bluefin-test` |
-| lts | `bluefin-lts-test` |
 | dakota | `bluefin-test` |
+| utah | `bluefin-test` |
 
 When checking if VMs are already running:
 ```
 k8s_resources_list apiVersion=kubevirt.io/v1 kind=VirtualMachineInstance namespace=bluefin-test
-k8s_resources_list apiVersion=kubevirt.io/v1 kind=VirtualMachineInstance namespace=bluefin-lts-test
 ```
 No VMIs = no VMs currently booted (the log-scan workflows boot+teardown ephemerally).
 Persistent VMs from failed teardowns are cleaned by `orphan-vm-cleanup` CronWorkflow (every 2h).

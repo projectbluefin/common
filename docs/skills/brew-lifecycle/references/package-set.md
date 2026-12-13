@@ -157,9 +157,9 @@ are what pin these app ids.
 
 ## Brewfile scope: shared/ vs bluefin/ for all-variant packages
 
-**Rule:** Any package that should install on ALL variants (bluefin, bluefin-lts, dakota) must live in `system_files/shared/preinstall.d/`, not `system_files/bluefin/preinstall.d/`.
+**Rule:** Any package that should install on ALL variants (dakota, utah) must live in `system_files/shared/preinstall.d/`, not `system_files/bluefin/preinstall.d/`.
 
-`system_files/bluefin/` is included by bluefin and bluefin-lts. Dakota also includes it via its `common.bst` element. However, the semantic intent of `bluefin/` is bluefin-family only. When a package is placed there with a comment like "bluefin + bluefin-lts only", it creates ambiguity about whether Dakota gets it.
+`system_files/bluefin/` is included by GNOME desktop variants (Utah, and Dakota via its `common.bst` element). However, placing an all-variant package there creates ambiguity about whether non-desktop variants get it.
 
 **Resolution:** `shared/preinstall.d/` is the unambiguous home for any package that is factory-wide. `bluefin/preinstall.d/` should only contain packages that are intentionally absent from Dakota.
 
