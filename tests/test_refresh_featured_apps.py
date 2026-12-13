@@ -272,6 +272,10 @@ def test_flatpark_filter_keeps_redirected_ids_visible():
     hooks = [h["id"] for h in bazaar["hooks"] if h["when"] == "before-transaction"]
     assert "megasync" in hooks
     assert "deny" not in m.render_flatpark_filter(m.PREFER_FLATPARK_IDS, m.PREFER_FLATPARK_IDS)
+    # main() feeds this same set to eligible() and the report's filter diff.
+    assert m.flatpark_duplicates(
+        {"nz.mega.MEGAsync", "org.a.App"}, {"nz.mega.MEGAsync", "org.a.App"}
+    ) == {"org.a.App"}
     assert m.render_flatpark_filter(
         {"nz.mega.MEGAsync", "org.a.App"}, {"nz.mega.MEGAsync", "org.a.App"}
     ) == (
