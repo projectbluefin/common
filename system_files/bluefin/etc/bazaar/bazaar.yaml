@@ -162,3 +162,24 @@ hooks:
             string: "Open Control Center"
             style: suggested
     shell: exec python3 /run/host/etc/bazaar/hooks.py
+
+  # Flathub's MEGAsync is end-of-life; FlatPark ships the maintained build under
+  # the same app ID, so a blocklist entry would hide both. Redirect the install.
+  - id: megasync
+    when: before-transaction
+    check-appid-regex: ^nz\.mega\.MEGAsync$
+    dialogs:
+      - id: megasync-warning
+        title: >-
+          Install MEGAsync from FlatPark
+        body-use-markup: true
+        body: >-
+          The Flathub build of MEGAsync is no longer maintained. Bluefin installs the up-to-date build from <b>FlatPark</b> instead.
+        default-response-id: cancel
+        options:
+          - id: cancel
+            string: "Cancel"
+          - id: install-flatpark
+            string: "Install from FlatPark"
+            style: suggested
+    shell: exec python3 /run/host/etc/bazaar/hooks.py

@@ -103,8 +103,9 @@ def test_blocklisted_apps_stay_out_of_curated_content():
     assert "com.epicgames.launcher" in pinned_ids
     assert "com.epicgames.eglv2" not in curated_ids
     assert "com.epicgames.eglv2" not in pinned_ids
-    # Flathub's MEGAsync is an outdated EOL build; the maintained one ships on FlatPark.
-    assert "nz.mega.MEGAsync" in blocked_ids
+    # Flathub's MEGAsync is EOL, but FlatPark ships the same app ID; a blocklist entry
+    # would hide both, so the `megasync` hook redirects the install to FlatPark instead.
+    assert "nz.mega.MEGAsync" not in blocked_ids
 
 
 def test_bazaar_config_valid():
@@ -119,6 +120,7 @@ def test_bazaar_config_valid():
         "vscodium",
         "zed",
         "steam",
+        "megasync",
     }
     assert expected_hooks.issubset(hook_ids)
 
@@ -132,6 +134,8 @@ def test_bazaar_config_valid():
             assert "cancel" in option_ids
             if hook["id"] == "steam":
                 assert "open-chairlift" in option_ids
+            elif hook["id"] == "megasync":
+                assert option_ids == {"cancel", "install-flatpark"}
             elif hook["id"] == "jetbrains-toolbox":
                 assert option_ids == {"cancel", "run-devmode"}
             else:

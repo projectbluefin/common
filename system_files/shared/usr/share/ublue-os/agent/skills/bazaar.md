@@ -168,6 +168,10 @@ ujust bazaar-preview /path/to/common
 - Bazaar denylist entries go in `blocklist.yaml` under `blocklists[].block`,
   using the exact Flatpak app ID; remove matching curated entries too. Blocklisted
   apps are hidden from discovery, so their `before-transaction` hooks never fire.
+- The blocklist matches app IDs, not remotes. When Flathub's build is EOL but
+  FlatPark ships the same app ID (e.g. `nz.mega.MEGAsync`), blocklisting hides
+  both; add the app to `FLATPARK_HOOKS` in `hooks.py` with a matching
+  `before-transaction` hook instead, which installs it from the `flatpark` remote.
 
 ## Red Flags
 
