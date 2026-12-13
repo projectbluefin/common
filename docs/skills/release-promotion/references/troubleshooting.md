@@ -31,7 +31,7 @@ git push --force origin auto/promote-testing-to-main
 **Symptom:** The promotion PR has `release/blocked` and the sticky gate comment reads:
 > No completed post-testing-e2e run found for suites smoke,common on this PR head SHA.
 
-The gate queries `GET /repos/{repo}/actions/runs?head_sha={TESTING_SHA}`. It looks for a completed run matching `post-testing-e2e.yml` (bluefin) or `Post-Merge E2E — Testing Parity` (bluefin-lts) associated with that exact SHA.
+The gate queries `GET /repos/{repo}/actions/runs?head_sha={TESTING_SHA}`. It looks for a completed run matching `post-testing-e2e.yml` or `post-merge-e2e.yml` associated with that exact SHA.
 
 **Root causes in priority order:**
 
@@ -41,17 +41,17 @@ The gate queries `GET /repos/{repo}/actions/runs?head_sha={TESTING_SHA}`. It loo
 
 > **Previously documented root cause — now fixed:** `reusable-promote-squash.yml` used to hardcode `E2E_HEAD_BRANCH: main` instead of resolving from `inputs.source_branch`. This caused the gate to query post-testing-e2e runs with the wrong SHA. Fixed in June 2026 — the reusable now uses `E2E_HEAD_BRANCH: ${{ inputs.source_branch }}`.
 
-**Manual escape for the current cycle (bluefin only):**
+**Manual escape for the current cycle (testing-first repos):**
 
 ```bash
 # Comment /e2e on the open promotion PR to manually trigger E2E evidence
 # Must be done by a maintainer with write access
-gh pr comment <N> --repo projectbluefin/bluefin --body "/e2e"
+gh pr comment <N> --repo projectbluefin/<repo> --body "/e2e"
 ```
 
 Once the E2E passes for the testing SHA and the gate clears, the promotion PR auto-enqueues. After that first promotion, the fix lands on main and the system is self-sustaining.
 
-**LTS and dakota** have no circular dependency — their PRs target main directly. Merging the fix PR is sufficient.
+Repos where CI PRs target `main` directly have no circular dependency — merging the fix PR is sufficient.
 
 ---
 
@@ -107,26 +107,26 @@ If the error is `At least 1 approving review is required`:
 
 ## Source/target branch divergence on a shared file
 
-**Symptom:** `Promote main to lts` (or any squash promote run) fails with:
+**Symptom:** `Promote` squash run fails with:
 
 ```
-Auto-merging build_scripts/scripts/kernel-swap.sh
+Auto-merging <shared-file>
 Process completed with exit code 1
 ```
 
 `reusable-promote-squash` builds a squash of the source branch onto the target. If both branches independently modified the same file relative to their common ancestor, git hits a true merge conflict and exits 1. This repeats on **every** promote run until the divergence is resolved.
 
-**Resolution:** Align the target branch (e.g. `lts`) to use the same content as the source branch (`main`) for the conflicting file. Since `lts` is a promotion snapshot of `main` — not an independent development branch — it must never diverge on shared build scripts.
+**Resolution:** Align the target branch to use the same content as the source branch for the conflicting file. Since the promoted branch is a snapshot of the source branch — not an independent development branch — it must never diverge on shared build scripts.
 
 ```bash
 # Find the exact diff:
-gh api repos/<org>/<repo>/compare/lts...main --jq '.files[] | select(.filename == "<file>") | .patch'
+gh api repos/<org>/<repo>/compare/<target>...<source> --jq '.files[] | select(.filename == "<file>") | .patch'
 
-# Fix: open a PR to lts syncing the diverged lines to match main
+# Fix: open a PR to <target> syncing the diverged lines to match <source>
 # Then the next squash promotion will apply cleanly
 ```
 
-**Prevention:** After any rename of a build flag or variable (e.g. `ENABLE_GDX` → `ENABLE_NVIDIA`), search ALL branches and ALL scripts that consume it before merging. See bluefin-lts PRs #245, #249.
+**Prevention:** After any rename of a build flag or variable, search ALL branches and ALL scripts that consume it before merging.
 
 ---
 

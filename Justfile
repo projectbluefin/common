@@ -5,7 +5,7 @@ just := just_executable()
 # reason; tests/test_suite_registration.bats enforces that.
 # Run unit tests (pytest for hooks.py, bats for shell scripts)
 test:
-    python3 -m pytest tests/test_hooks.py tests/test_python_install_pins.py tests/test_actions_security.py tests/test_check_oci_refs.py tests/test_curated_config.py tests/test_agent_bundle.py tests/test_chairlift_config.py tests/test_renovate_config.py tests/test_flatpark_remote.py tests/test_flatpak_preinstalls.py tests/test_refresh_featured_apps.py tests/test_pr_e2e_image_name.py tests/test_desktop_entries.py tests/test_ghostty_config.py -v
+    python3 -m pytest tests/test_hooks.py tests/test_python_install_pins.py tests/test_actions_security.py tests/test_check_oci_refs.py tests/test_curated_config.py tests/test_agent_bundle.py tests/test_chairlift_config.py tests/test_renovate_config.py tests/test_flatpark_remote.py tests/test_flatpak_preinstalls.py tests/test_refresh_featured_apps.py tests/test_pr_e2e_image_name.py tests/test_desktop_entries.py tests/test_ghostty_config.py tests/test_documentation_menu.py -v
     bats tests/test_libsetup.bats
     bats tests/test_setup_scripts.bats
     bats tests/test_bling.bats
@@ -55,6 +55,7 @@ test:
     bats tests/test_udev_rules.bats
     bats tests/test_projectbluefin_countme.bats
     bats tests/test_flatpak_preinstall_unit.bats
+    bats tests/test_uupd_units.bats
 
 # Preview Bazaar config from this checkout on the local machine
 bazaar-preview:

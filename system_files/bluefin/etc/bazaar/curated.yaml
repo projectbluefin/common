@@ -28,7 +28,7 @@ rows:
       - me.proton.Lumo
       - co.anysphere.cursor
       - ch.threema.threema-desktop
-      - com.epicgames.eglv2
+      - com.epicgames.launcher
       - org.quadrahq.Quadra
       - ai.storyteller.wordcraft
       - com.rustdesk.RustDesk

@@ -58,7 +58,7 @@ a standard OCI container image with a Linux root filesystem. bootc on the
 installed system pulls that image and applies it as the next boot entry.
 
 The Containerfile in `projectbluefin/common` produces the shared base layer.
-Downstream repos (`bluefin`, `bluefin-lts`, `dakota`) extend it. The result is
+Downstream repos (`dakota`, `utah`) extend it. The result is
 a bootc-compatible OCI image published to `ghcr.io/projectbluefin/`.
 
 ---

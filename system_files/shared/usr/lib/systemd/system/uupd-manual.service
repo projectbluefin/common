@@ -1,0 +1,14 @@
+[Unit]
+Description=Universal Blue Update Oneshot Service - Manual Activation
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# DO NOT CHANGE ANYTHING BELOW UNLESS YOU KNOW WHAT YOU ARE DOING
+# Distrobox follows /etc/uupd/config.json, which disables it by default.
+ExecStart=/usr/bin/uupd --hw-check=false --json --log-level=debug
+Restart=no
+# Set SELinux context unconfined because bootc requires some special perms for relabeling (install_t????)
+SELinuxContext=system_u:unconfined_r:unconfined_t:s0

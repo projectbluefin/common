@@ -6,7 +6,7 @@ pins: # always in the row, in this order; exempt from scoring and exclusions
   - com.anthropic.ClaudeDesktop
   - com.openai.ChatGPT
   - co.anysphere.cursor
-  - com.epicgames.eglv2
+  - com.epicgames.launcher
   - ai.storyteller.wordcraft
   - com.rustdesk.RustDesk
 deny: [] # never auto-selected; put the reason in a comment next to each id

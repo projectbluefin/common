@@ -6,9 +6,8 @@ The [architecture overview](https://docs.projectbluefin.io/contributing#understa
 explains how the image repositories fit together.
 
 Common holds shared configuration. Image-specific changes belong in
-[bluefin](https://github.com/projectbluefin/bluefin),
-[bluefin-lts](https://github.com/projectbluefin/bluefin-lts), or
-[dakota](https://github.com/projectbluefin/dakota); Aurora-compatible shared
+[dakota](https://github.com/projectbluefin/dakota) or
+[utah](https://github.com/projectbluefin/utah); Aurora-compatible shared
 configuration lives in `system_files/shared/` here.
 
 Use the bug-report or feature-request form; maintainers decide what is accepted.

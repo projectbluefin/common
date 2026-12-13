@@ -8,6 +8,7 @@ ROOT = Path(__file__).parent.parent
 CURATED = ROOT / "system_files/bluefin/etc/bazaar/curated.yaml"
 BAZAAR = ROOT / "system_files/bluefin/etc/bazaar/bazaar.yaml"
 BLOCKLIST = ROOT / "system_files/bluefin/etc/bazaar/blocklist.yaml"
+FEATURED = ROOT / ".github/bazaar-featured.yaml"
 FLATPARK_FILTER = ROOT / "system_files/shared/usr/share/flatpak/flatpark.filter"
 
 
@@ -88,13 +89,20 @@ def test_blocklisted_apps_stay_out_of_curated_content():
         for appid in content.get("appids", {}).get("list", [])
     }
 
+    featured = _load_yaml(FEATURED)
+    pinned_ids = set(featured.get("pins", []))
+
     assert blocked_ids.isdisjoint(curated_ids)
+    assert blocked_ids.isdisjoint(pinned_ids)
     # Steam stays discoverable so the `steam` before-transaction hook can intercept it.
     assert "com.valvesoftware.Steam" not in blocked_ids
     assert "com.valvesoftware.SteamLink" in curated_ids
-    # Flathub's Epic Games Launcher is denylisted in favor of FlatPark's com.epicgames.eglv2.
-    assert "com.epicgames.launcher" in blocked_ids
-    assert "com.epicgames.eglv2" in curated_ids
+    # FlatPark delisted com.epicgames.eglv2 in favor of Flathub's com.epicgames.launcher.
+    assert "com.epicgames.launcher" not in blocked_ids
+    assert "com.epicgames.launcher" in curated_ids
+    assert "com.epicgames.launcher" in pinned_ids
+    assert "com.epicgames.eglv2" not in curated_ids
+    assert "com.epicgames.eglv2" not in pinned_ids
 
 
 def test_bazaar_config_valid():

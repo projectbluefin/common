@@ -45,27 +45,6 @@ outages leave unresolved tags unverified rather than reporting them missing.
 
 > **There is no `:latest` tag on any projectbluefin image.** Source: `execute-release.yml` in each repo.
 
-### bluefin (from `projectbluefin/bluefin`)
-
-Builds flavors `main` and `nvidia` via `build-image-testing.yml`.
-Release promotes `:testing` → `:stable`.
-
-| Image | `:testing` | `:stable` |
-|---|---|---|
-| `ghcr.io/projectbluefin/bluefin` | ✅ pre-promotion | ✅ released |
-| `ghcr.io/projectbluefin/bluefin-nvidia` | ✅ pre-promotion | ✅ released |
-
-### bluefin-lts (from `projectbluefin/bluefin-lts`)
-
-Builds `main`, `hwe`, and `hwe-nvidia` flavors.
-Release promotes `:testing` → `:lts`; `:stable` is a floating alias for `:lts` created post-release.
-
-| Image | `:testing` | `:lts` | `:stable` |
-|---|---|---|---|
-| `ghcr.io/projectbluefin/bluefin-lts` | ✅ pre-promotion | ✅ released | ✅ alias for :lts |
-| `ghcr.io/projectbluefin/bluefin-lts-hwe` | ✅ pre-promotion | ✅ released | ✅ alias for :lts |
-| `ghcr.io/projectbluefin/bluefin-lts-hwe-nvidia` | ✅ pre-promotion | ✅ released | ✅ alias for :lts |
-
 ### dakota (from `projectbluefin/dakota`)
 
 | Image | `:testing` | `:stable` |
@@ -83,23 +62,19 @@ Release promotes `:testing` → `:lts`; `:stable` is a floating alias for `:lts`
 
 The Justfile `image_name` recipe determines the published image name:
 ```
-flavor=main  → image name = {image}          (e.g. bluefin, bluefin-lts)
-flavor=other → image name = {image}-{flavor}  (e.g. bluefin-nvidia, bluefin-lts-hwe-nvidia)
+flavor=main  → image name = {image}          (e.g. dakota, utah)
+flavor=other → image name = {image}-{flavor}  (e.g. dakota-nvidia, utah-nvidia)
 ```
 
 Active flavors per repo (source: `build-image-testing.yml` / `build-regular.yml` / `build-nvidia.yml`):
 
 | Repo | Flavor | Published image |
 |---|---|---|
-| bluefin | `main` | `bluefin` |
-| bluefin | `nvidia` | `bluefin-nvidia` |
-| bluefin-lts | `main` | `bluefin-lts` |
-| bluefin-lts | `main` (hwe kernel) | `bluefin-lts-hwe` |
-| bluefin-lts | `nvidia` (hwe kernel) | `bluefin-lts-hwe-nvidia` |
 | dakota | `default` | `dakota` |
 | dakota | `nvidia` | `dakota-nvidia` |
+| utah | `main` | `utah` |
 
-**Do not confuse with upstream package names:** `akmods-nvidia-open` is a `ublue-os` kernel module package pulled at build time — its name is NOT our image name. The image is `bluefin-nvidia`, not `bluefin-nvidia-open`.
+**Do not confuse with upstream package names:** `akmods-nvidia-open` is a `ublue-os` kernel module package pulled at build time — its name is NOT our image name. The image is `dakota-nvidia` (or `<image>-nvidia`), not `<image>-nvidia-open`.
 
 ## How runtime tools derive the registry path
 
@@ -130,7 +105,7 @@ its pinned `elements/bluefin/common.bst`, Utah through `COMMON_IMAGE_SHA`, and
 Bluefin Server through its pinned `elements/bluefin-server/os-countme.bst`.
 The script exits before any network call unless `image-info.json`'s
 `image-name` starts with `dakota`, starts with `utah`, or is exactly `server`,
-so Bluefin Classic and LTS never report.
+so other variants never report.
 
 The timer and service follow upstream
 [`eos-phone-home`](https://github.com/endlessm/eos-phone-home): run on
@@ -164,12 +139,9 @@ Project Bluefin counts.
 
 Repository routing for booted images is canonically resolved by
 `/usr/libexec/ublue-image-repo` (consumed by `ujust changelogs`). `dakota` images
-use `projectbluefin/dakota`; every other image name — including `bluefin` and
-`bluefin-lts` — falls through to the caller-supplied default
-(`projectbluefin/bluefin` for changelogs). The archived `projectbluefin/bluefin`
-and `projectbluefin/bluefin-lts` destinations no longer keep their own routing,
-so do not infer the repository from the image name or the tag: LTS images may
-use `stable`, `testing`, or `lts` aliases.
+use `projectbluefin/dakota`; other image names fall through to the
+caller-supplied default (`projectbluefin/dakota` or the configured fallback).
+Do not infer the repository from the image name or the tag alone.
 
 Verify the runtime metadata and resolver together:
 
@@ -185,20 +157,16 @@ re-derive from the actual workflow files.** Do not use training data or copy fro
 other docs — they may be stale.
 
 ```bash
-# bluefin: what images and tags does execute-release.yml publish?
-gh api 'repos/projectbluefin/bluefin/contents/.github/workflows/execute-release.yml' \
-  --jq '.content' | base64 -d | grep -A2 '"image"'
+# dakota: what images and tags does publish.yml / image-variants.json define?
+gh api 'repos/projectbluefin/dakota/contents/.github/image-variants.json' \
+  --jq '.content' | base64 -d
 
-# bluefin-lts: what images and tags?
-gh api 'repos/projectbluefin/bluefin-lts/contents/.github/workflows/execute-release.yml' \
+# utah: what images and tags does execute-release.yml publish?
+gh api 'repos/projectbluefin/utah/contents/.github/workflows/execute-release.yml' \
   --jq '.content' | base64 -d | grep -A2 '"image"'
-
-# bluefin: what flavors does the build matrix use?
-gh api 'repos/projectbluefin/bluefin/contents/.github/workflows/build-image-testing.yml' \
-  --jq '.content' | base64 -d | grep 'image_flavors'
 
 # live tags in GHCR (cross-check):
-gh api 'orgs/projectbluefin/packages/container/bluefin/versions' \
+gh api 'orgs/projectbluefin/packages/container/dakota/versions' \
   --jq '.[].metadata.container.tags[]' | grep -v '^[0-9a-f]\{64\}$' | sort -u
 ```
 
@@ -208,4 +176,4 @@ This is how the current table was derived. Run it, compare, update if anything d
 
 | Date | What was wrong | Root cause | Fix |
 |---|---|---|---|
-| 2026-06-19 | `bluefin:latest`, `bluefin-nvidia:latest`, `ublue-os/` refs in this file | Agent wrote from training data without reading workflow files | Read `execute-release.yml` and `build-image-testing.yml`; removed non-existent tags |
+| 2026-06-19 | `:latest` and `ublue-os/` refs in this file | Agent wrote from training data without reading workflow files | Read `execute-release.yml` and `build-image-testing.yml`; removed non-existent tags |

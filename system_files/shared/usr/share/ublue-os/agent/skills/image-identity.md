@@ -71,7 +71,7 @@ are genuinely cross-repo and are what common's readers consume:
 
 | Key | Meaning |
 |---|---|
-| `image-name` | Image name, e.g. `bluefin`, `bluefin-nvidia`, `dakota` |
+| `image-name` | Image name, e.g. `dakota`, `dakota-nvidia`, `utah` |
 | `image-flavor` | Variant within the image, e.g. `main`, `nvidia`, `gaming` |
 | `image-vendor` | GHCR org segment; prefixes `image-ref` |
 | `image-ref` | Full bootc source ref |
@@ -95,7 +95,7 @@ are genuinely cross-repo and are what common's readers consume:
   bootc ≥ 1.14. Only bind-mounts an updated `/run/ublue-os/image-info.json`
   over `/usr/share/ublue-os/image-info.json` on editions that opt in by
   shipping the marker file `/usr/lib/ublue-os/bind-mount-image-info` (Dakota
-  and Utah); classic Bluefin and Bluefin LTS keep their baked file untouched.
+  and Utah); other editions keep their baked file untouched.
 - `usr/bin/ublue-image-info.sh` — the reader.
 - Consumers: `changelog.just`, `system.just`.
 
@@ -106,31 +106,29 @@ writers to conform to, and they have already drifted.
 
 ### Field drift between the writers (verified 2026-09-23)
 
-| Key | bluefin | bluefin-lts | dakota |
-|---|---|---|---|
-| `image-name` | yes | yes | yes |
-| `image-flavor` | derived from `IMAGE_NAME =~ nvidia` | literal `main`, later rewritten | literal `main`, `gaming` under a variant |
-| `image-vendor` | yes | yes | yes |
-| `image-ref` | yes | yes | yes |
-| `image-tag` | from `$UBLUE_IMAGE_TAG` | **literal `"stable/testing"`** | **literal `"latest"`** |
-| base version | `fedora-version` | `centos-version` | *(absent)* |
-| other | `base-image-name` | — | — |
+| Key | dakota | utah |
+|---|---|---|
+| `image-name` | yes | yes |
+| `image-flavor` | literal `main`, `gaming` under a variant | derived per variant |
+| `image-vendor` | yes | yes |
+| `image-ref` | yes | yes |
+| `image-tag` | **literal `"latest"`** | from build metadata |
+| base version | *(absent)* | `fedora-version` |
 
-Four findings worth acting on, in rough priority order:
+Three findings worth acting on, in rough priority order:
 
-1. **`image-tag` is a hardcoded literal in two repos.** bluefin-lts writes the
-   string `stable/testing`; dakota writes `latest` into images that are also
-   published as `testing`, `stable` and `next`. Any consumer that trusts
-   `image-tag` is wrong for those images. This is the highest-value fix.
-2. **The base-version key has no agreed name** (`fedora-version` vs
-   `centos-version` vs absent). A consumer cannot read the base version
-   portably, so today none do.
-3. **`image-ref` is hand-reconstructed in all three writers**, duplicating the
+1. **`image-tag` is a hardcoded literal in dakota.** dakota writes `latest` into
+   images that are also published as `testing`, `stable` and `next`. Any
+   consumer that trusts `image-tag` is wrong for those images. This is the
+   highest-value fix.
+2. **The base-version key has no agreed name** (`fedora-version` vs absent). A
+   consumer cannot read the base version portably, so today none do.
+3. **`image-ref` is hand-reconstructed in the writers**, duplicating the
    `ostree-image-signed:docker://ghcr.io/<vendor>/<name>` grammar that
    `ublue-image-repo` exists to centralize.
 4. **dakota mirrors identity into `os-release` as well** (`IMAGE_NAME`,
    `IMAGE_VENDOR`, `IMAGE_REF`, `IMAGE_FLAVOR`, `IMAGE_TAG`), creating a second
-   surface of the same data that the other repos do not have.
+   surface of the same data that other repos do not have.
 
 Do not "fix" these by editing the writers from common — see Red Flags.
 
@@ -163,7 +161,6 @@ is the inventory to check against.
 | dakota | `.github/image-variants.json` | `.github/scripts/image_variants.py` projects roles into matrices; `check-publish-workflow` fails closed if `publish.yml` drifted |
 | server | `include/arch.yml` | `options.arch.values` in `project.conf` constrains the axis to mapped architectures |
 | fsdk-containers | `elements/targets.json` | `tests/test_catalog_conformance.py` — every published image has a record and vice versa |
-| bluefin-lts | `build_scripts/build.sh` `run_buildscripts_for()` + `overrides/<variant>/` | filename ordering (`*-*.sh`, human-numeric sort) |
 | dakota-iso | `scripts/variant-config.sh` | *(PR #146, open)* |
 | finpilot | `Containerfile` + `iso/iso.toml` | build-time only |
 
@@ -211,16 +208,6 @@ Re-derive every claim above before trusting it.
 ```bash
 # The five shared keys, as common's readers consume them
 grep -rn 'image-info\.json' system_files/ docs/
-
-# bluefin writer — image_flavor derivation and the key set
-gh api repos/projectbluefin/bluefin/contents/build_files/base/00-image-info.sh \
-  --jq '.content' | base64 -d
-
-# bluefin-lts writers — note the literal image-tag and the separate rewrite step
-gh api repos/projectbluefin/bluefin-lts/contents/build_scripts/90-image-info.sh \
-  --jq '.content' | base64 -d
-gh api repos/projectbluefin/bluefin-lts/contents/build_scripts/scripts/image-info-set \
-  --jq '.content' | base64 -d
 
 # dakota writer — IMAGE_FLAVOR / IMAGE_TAG defaults and the os-release mirror
 gh api repos/projectbluefin/dakota/contents/include/os-release.yml \

@@ -26,8 +26,6 @@ metadata:
 
 | Repo | Existing gates | Critical gaps |
 |---|---|---|
-| **bluefin** | lint, PR build+smoke, post-merge e2e, upgrade test, weekly pre-promotion | Installability gate, real-hardware gate, Bazaar/Flatpak test |
-| **bluefin-lts** | PR validation, PR smoke, post-merge e2e | testing→stable gate, upgrade gate, installability gate |
 | **common** | PR composed-image gate, just/brewfile validation, post-merge suite | installability gate, hardware gate |
 | **dakota** | validate/build, PR smoke, publish gate | Installability gate, hardware gate |
 | **knuckle** | unit/race/lint/vuln/coverage/BATS/headless/VM e2e | Bare-metal installer validation |
@@ -41,19 +39,8 @@ metadata:
 | [#422](https://github.com/projectbluefin/common/issues/422) | Hardware-only bug classes invisible to gate | P1 | open |
 | [#421](https://github.com/projectbluefin/common/issues/421) | No pre-merge composition gate for common | P0 | ✅ closed |
 | [#423](https://github.com/projectbluefin/common/issues/423) | No installability gate before promotion | P1 | ✅ closed |
-| [#425](https://github.com/projectbluefin/common/issues/425) | bluefin-lts testing→stable gate too weak | P1 | ✅ closed |
 
 ## Promotion quality gates (current state)
-
-### bluefin (strongest)
-1. PR: build + smoke e2e
-2. Post-merge: common suite + upgrade test
-3. Weekly: broader e2e before latest/stable promotion
-
-### bluefin-lts (weak)
-1. PR: validation + smoke (targets `:lts-testing` tag, not PR image)
-2. No post-merge gate
-3. scheduled-lts-release.yml promotes without defined pass/fail criteria
 
 ### common (moderate)
 1. PR: build + just/brewfile validation
@@ -97,9 +84,6 @@ The AC-connect regression executes the unit's actual condition with a switch cha
 ```bash
 # common
 just check              # lint + validate
-
-# bluefin/bluefin-lts
-just check              # pre-commit + validate
 
 # dakota
 bst show elements/...   # validate BST elements

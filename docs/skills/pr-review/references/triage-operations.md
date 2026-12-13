@@ -22,7 +22,7 @@ Same dossier → verdict → stage → land loop, with issue verdicts:
 
 | Path pattern | Affects | Fast-lane eligible? |
 |---|---|---|
-| `system_files/shared/` | bluefin + bluefin-lts + dakota | **Never** |
+| `system_files/shared/` | dakota + utah | **Never** |
 | `system_files/bluefin/` | GNOME / Bluefin only | No |
 | `.github/workflows/` | CI pipeline | No |
 | `Containerfile` | ALL variants | No |

@@ -47,14 +47,14 @@ gh api repos/actions/checkout/git/ref/tags/v4.2.2 --jq '.object.sha'
 
 The `no-floating-action-tags` pre-commit hook exempts all `projectbluefin/` refs via a negative lookahead. External refs (`actions/`, `docker/`, `taiki-e/`, etc.) are still required to be SHA-pinned.
 
-SHA-pinning internal `projectbluefin/` workflow refs causes a factory cascade: every commit to `projectbluefin/actions` requires manual SHA bumps in all consumers (common, bluefin, bluefin-lts, dakota). Worse, a stale pin silently broke when the pinned commit predated the called file's existence, emitting only `startup_failure: This run likely failed because of a workflow file issue` with no further diagnosis (June 2026). The failure mode is worse than the risk of managed-tag drift. See [`ci-pitfalls.md`](../../ci-pitfalls/SKILL.md) for the full incident.
+SHA-pinning internal `projectbluefin/` workflow refs causes a factory cascade: every commit to `projectbluefin/actions` requires manual SHA bumps in all consumers (common, dakota, utah). Worse, a stale pin silently broke when the pinned commit predated the called file's existence, emitting only `startup_failure: This run likely failed because of a workflow file issue` with no further diagnosis (June 2026). The failure mode is worse than the risk of managed-tag drift. See [`ci-pitfalls.md`](../../ci-pitfalls/SKILL.md) for the full incident.
 
 **Current state (post June 2026 cleanup):**
 
 | Caller file | Repo(s) | Calls | Ref |
 |---|---|---|---|
 | `run-testsuite.yml` | common | `projectbluefin/testsuite/.github/workflows/e2e.yml` | full SHA pin, annotated `# v1` |
-| `run-testsuite.yml` | bluefin, bluefin-lts, dakota | `projectbluefin/testsuite/.github/workflows/e2e.yml` | `@v1` |
+| `run-testsuite.yml` | dakota, utah | `projectbluefin/testsuite/.github/workflows/e2e.yml` | `@v1` |
 | `build.yml` | common | `projectbluefin/actions/bootc-build/*` | full SHA pins, annotated `# v1`; advanced by Renovate digest PRs |
 | `prow.yml` | common | `projectbluefin/.project` authorization and transfer reusable workflows | full SHA pins |
 
@@ -72,7 +72,7 @@ supported managed tag rather than an old semver tag.
 
 ## Floating-tag guard
 
-**Scope:** shared pre-commit hook active in `common`, `bluefin`, `bluefin-lts`, `dakota`, `actions`. Parity work pending in other repos.
+**Scope:** shared pre-commit hook active in `common`, `dakota`, `utah`, `actions`. Parity work pending in other repos.
 
 **Regex:** `uses:(?!.*projectbluefin/).*@(main|master|latest|v[0-9])`
 
@@ -102,8 +102,8 @@ uses: projectbluefin/testsuite/.github/workflows/e2e.yml@v1  # CORRECT — inter
 ### Repos with managed tags (exempt)
 
 All `projectbluefin/` internal refs are exempt from the hook. Current usage:
-- `projectbluefin/actions` — `@v1` (common, bluefin, bluefin-lts, dakota build workflows)
-- `projectbluefin/testsuite` — `@v1` (bluefin, bluefin-lts, dakota `run-testsuite.yml`); common's `run-testsuite.yml` is a full SHA pin (`7da50e5b`, annotated `# v1`)
+- `projectbluefin/actions` — `@v1` (common, dakota, utah build workflows)
+- `projectbluefin/testsuite` — `@v1` (dakota, utah `run-testsuite.yml`); common's `run-testsuite.yml` is a full SHA pin (`7da50e5b`, annotated `# v1`)
 
 External actions (everything outside `projectbluefin/`) must use full SHA pins.
 

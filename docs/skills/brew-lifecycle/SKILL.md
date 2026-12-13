@@ -40,7 +40,7 @@ pattern, and the rules for what can and cannot move to brew.
 - Pinning architecture-specific checksums for a Linux cask
 - Debugging a failed or skipped `brew-preinstall.service`
 - Deciding whether a new tool belongs on the image or in a Brewfile
-- Auditing image diet (removing dead-weight packages from bluefin/lts/dakota)
+- Auditing image diet (removing dead-weight packages from dakota/utah)
 
 ## When NOT to Use
 
@@ -236,7 +236,7 @@ the consuming image's package and administrator policy, not the Brewfile.
   path is administrator-owned override state
 - Bumping a version number or manual stamp to "trigger" a brew-preinstall re-run — the service is content-addressed; edit the Brewfile and the hash change triggers it automatically
 - Writing lifecycle code that advances the state hash after a failed bundle or uninstall — failures must leave state unchanged so the next login retries
-- Editing `preinstall.d/` in a downstream repo (bluefin, bluefin-lts, dakota) for packages that should live in `common` — common ships to all variants
+- Editing `preinstall.d/` in a downstream repo (dakota, utah) for packages that should live in `common` — common ships to all variants
 - Assuming `brew-preinstall.service` ran successfully because it's enabled — the service exits 0 silently if brew is not yet installed; check `journalctl --user -u brew-preinstall.service`
 - Removing `After=graphical-session.target` from `brew-preinstall.service` — target units automatically order themselves after wanted units unless the wanted unit explicitly supplies the inverse ordering, which would put this oneshot back on GNOME's application-launch critical path
 
@@ -256,7 +256,7 @@ After any change to `preinstall.d/` or `brew-preinstall`:
 - [ ] `pre-commit run --all-files` passes (Brewfile format, YAML/TOML hygiene)
 - [ ] `just test` passes (bats tests in `tests/test_brew_preinstall.bats`)
 - [ ] If removing a package: confirmed it was in the previous managed state — it will be auto-uninstalled for existing users on next login
-- [ ] Merging order followed if the change spans repos: common → bluefin → bluefin-lts → dakota
+- [ ] Merging order followed if the change spans repos: common → dakota / utah
 
 ## References
 
