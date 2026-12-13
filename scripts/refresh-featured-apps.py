@@ -62,6 +62,10 @@ STALE_DAYS = 365  # Flathub apps without an update this long are skipped
 EXCLUDE_FULL_DESKTOP = False  # also skip apps the full-desktop Brewfile offers
 FLATHUB_MIN_HITS = 1000
 FLATPARK_MIN_APPS = 50
+# IDs whose Flathub build is EOL while FlatPark ships the maintained one under the
+# same ID. bazaar.yaml redirects installs of these to the FlatPark remote
+# (FLATPARK_HOOKS in hooks.py), so the filter must not deny the FlatPark ref.
+PREFER_FLATPARK_IDS = {"nz.mega.MEGAsync"}
 FLATPARK_MAX_LAG_DAYS = 3
 TREND_DAYS = 21
 
@@ -132,7 +136,7 @@ def load_flathub_ids(fetch):
 def render_flatpark_filter(listed, flathub_ids):
     """Generate the exact-ID intersection in Flatpak filter format."""
     return "# Generated monthly by scripts/refresh-featured-apps.py; do not edit.\n" + "".join(
-        f"deny app/{app_id}/*\n" for app_id in sorted(listed & flathub_ids)
+        f"deny app/{app_id}/*\n" for app_id in sorted((listed & flathub_ids) - PREFER_FLATPARK_IDS)
     )
 
 
