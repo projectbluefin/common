@@ -106,6 +106,12 @@ ejects the PR and rebuilds the group, so flaky network calls multiply.
   both wrote `trivy-results.json` and parsed it into
   `scan-image-critical-findings.json`, so a crash or an unparsable report
   still fails closed.
+- **Attestation storage.** `bootc-build/sign-and-publish` stores SBOM and
+  provenance attestations with `GITHUB_TOKEN`, whose hourly budget busy
+  periods exhaust (`Failed to persist attestation: API rate limit exceeded
+  for installation`, #1802). The publish step gets one retry; before it, the
+  wait step reads `gh api rate_limit` and sleeps until the window resets
+  (bounded to about an hour). Never make signing or attestation fail-open.
 
 Classify a red merge-group check by its log before re-queueing. An
 infrastructure failure gets a re-run of the failed job, not a code change.
