@@ -264,6 +264,11 @@ jobs:
       # pause. Re-running is safe (it may add a duplicate signature/attestation
       # for the same digest, which verifiers accept). Both attempts failing still
       # fails the job: an unsigned or unattested image must never pass.
+      # actions/attest also stores the attestation with the repository's
+      # GITHUB_TOKEN, whose hourly API budget busy periods exhaust ("Failed to
+      # persist attestation: API rate limit exceeded for installation",
+      # common#1802). A fixed pause cannot outlast that window, so the wait step
+      # reads the budget and sleeps until it resets before the retry.
       - name: Sign, generate SBOM, and attest
         id: sign
         continue-on-error: true
@@ -280,7 +285,34 @@ jobs:
       - name: Wait before retrying signing and attestation
         if: steps.sign.outcome == 'failure'
         shell: bash
-        run: sleep 60
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Below this many remaining core requests, wait for the hourly reset.
+          MIN_REMAINING: '100'
+          # The core window is one hour; never wait longer than that plus slack.
+          MAX_WAIT_SECONDS: '3900'
+        run: |
+          set -euo pipefail
+          sleep 60
+          # GET /rate_limit does not count against the budget. If it fails,
+          # keep the plain pause: the retry still fails closed.
+          if ! core=$(gh api rate_limit --jq '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null); then
+            echo "::warning::Could not read the API rate limit; retrying after the fixed pause."
+            exit 0
+          fi
+          read -r remaining reset <<< "$core"
+          echo "GITHUB_TOKEN core budget: ${remaining} remaining, resets at $(date -u -d "@${reset}" +%H:%M:%SZ)."
+          if (( remaining >= MIN_REMAINING )); then
+            exit 0
+          fi
+          wait=$(( reset - $(date +%s) + 15 ))
+          if (( wait > MAX_WAIT_SECONDS )); then
+            wait=$MAX_WAIT_SECONDS
+          fi
+          if (( wait > 0 )); then
+            echo "::notice::API budget exhausted; waiting ${wait}s for the rate-limit window to reset before retrying."
+            sleep "$wait"
+          fi
 
       - name: Sign, generate SBOM, and attest (retry)
         if: steps.sign.outcome == 'failure'
