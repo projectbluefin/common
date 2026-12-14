@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prune unmaintained Flatpak and Homebrew entries from shipped Brewfiles.
 
-A scheduled workflow (.github/workflows/prune-unmaintained.yml) runs this
-monthly and opens a PR for human review; nothing merges itself.
+A scheduled workflow (proposed as
+.github/workflows/prune-unmaintained.yml) would run this monthly and open
+a PR for human review; nothing merges itself.
 
 Prune signals (objective upstream state, not dormancy judgement):
 - Flatpak: Flathub appstream returns 404 (delisted), `is_eol: true`, or the
@@ -227,11 +228,22 @@ def rewrite(path, drop):
     """
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     kept, removed = [], set()
-    for line in lines:
+    for i, line in enumerate(lines):
         m = ENTRY_RE.match(line)
         key = (m.group(1), m.group(2) or m.group(3)) if m else None
         if key is not None and key in drop:
             removed.add(key)
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            # Drop a heading comment that described only this entry: it
+            # sits directly above the entry, is preceded by a blank line
+            # (or file start), and the entry is followed by a blank line
+            # or EOF. Group headings (comment directly above a comment)
+            # and headings followed by a kept entry stay.
+            if kept and kept[-1].lstrip().startswith("#") and not nxt.strip():
+                if len(kept) < 2 or not kept[-2].strip():
+                    kept.pop()
+                    if kept and not kept[-1].strip():
+                        kept.pop()
             continue
         kept.append(line)
     missing = drop - removed

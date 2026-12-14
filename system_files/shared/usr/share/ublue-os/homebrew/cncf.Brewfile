@@ -293,7 +293,5 @@ brew "kpt"
 # Headlamp (CNCF Sandbox) - Kubernetes UI
 flatpak "io.kinvolk.Headlamp"
 
-# OpenLens - Kubernetes IDE
-
 # Podman Desktop - Container Management
 flatpak "io.podman_desktop.PodmanDesktop"

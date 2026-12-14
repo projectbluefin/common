@@ -239,6 +239,20 @@ def test_apply_removes_only_matching_lines(tmp_path):
     assert target.read_text(encoding="utf-8") == "# header\nflatpak 'org.example.Live'\n"
 
 
+def test_rewrite_drops_heading_comment_of_removed_entry(tmp_path):
+    target = write_brewfile(
+        tmp_path,
+        "# === APPS ===\n# Group description\n\n"
+        '# Gone App - description\nflatpak "org.example.Gone"\n\n'
+        '# Live App - description\nflatpak "org.example.Live"\n',
+    )
+    text = m.rewrite(target, {("flatpak", "org.example.Gone")})
+    assert text == (
+        "# === APPS ===\n# Group description\n\n"
+        '# Live App - description\nflatpak "org.example.Live"\n'
+    )
+
+
 def test_main_dry_run_writes_nothing(tmp_path, capsys):
     target = write_brewfile(tmp_path, 'flatpak "org.example.Gone"\nflatpak "org.example.Live"\n')
     before = target.read_text(encoding="utf-8")
