@@ -155,6 +155,34 @@ CI's `scripts/validate-brewfiles.sh` validator skips `flatpak` lines (it only
 validates `brew` and `cask` lines), so the unit tests in `test_chairlift_config.py`
 are what pin these app ids.
 
+### Auditing Flatpak entries for maintenance
+
+`full-desktop.Brewfile` is a curated recommendation list, so prune entries that
+Flathub or upstream no longer maintains:
+
+1. **Flathub state**: fetch
+   `https://flathub.org/api/v2/appstream/<app-id>`. HTTP 404 means the app is
+   delisted; `is_eol: true` means Flathub flags it as end-of-life. Cross-check
+   `https://flathub.org/api/v2/eol/message`, a JSON map of app ID to Flathub's
+   official EOL reason (the same source `refresh-featured-apps.py` uses).
+   Any EOL flag or EOL message is grounds to remove the line.
+2. **Packaging repo and renames**: `gh api repos/flathub/<app-id>` exposes
+   `archived` and the latest packaging pushes. An archived repo or a 404 often
+   means the app was renamed or delisted. Search Flathub (`org:flathub`) for the
+   current ID before deleting: `com.clarahobbs.chessclock` moved to
+   `eu.fortysixandtwo.chessclock`, while the replacement Cartridges ID
+   `page.kramo.Cartridges` is itself EOL. Replace only with a live, non-EOL ID.
+3. **Upstream activity**: resolve the appstream `urls.vcs_browser` or `homepage`
+   (some `/source` pages redirect to GitHub/GitLab). Check archived state, latest
+   release, and recent source commits. Filter out translation-only, CI, and
+   dependency-bump commits when judging code activity — translation commits are
+   not app maintenance. For GitLab/GitHub repos, query commits on the source
+   path directly (e.g. `commits?path=src`). Slow/dormant upstream is not an
+   EOL signal by itself; flag it separately rather than silently keeping it as
+   "maintained".
+4. **Verify the result**: every remaining `full-desktop.Brewfile` ID must return
+   HTTP 200 from appstream with `is_eol` false and no entry in `/eol/message`.
+
 ---
 
 ## Brewfile scope: shared/ vs bluefin/ for all-variant packages
