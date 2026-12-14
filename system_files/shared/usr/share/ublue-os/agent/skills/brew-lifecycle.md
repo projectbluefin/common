@@ -78,6 +78,18 @@ pattern, and the rules for what can and cannot move to brew.
    declarations installed by the bundle become managed. Existing managed
    entries remain authoritative across later reconciliations.
 
+### Automated pruning
+
+`scripts/prune-unmaintained.py` checks every shipped Brewfile under
+`system_files` (including the managed `preinstall.d/*.Brewfile` above)
+against Flathub (delisted/end-of-life) and the Homebrew API (disabled). A
+scheduled workflow (proposed alongside the script as
+`.github/workflows/prune-unmaintained.yml`) would run it monthly and open
+a review PR with the removals; nothing merges itself. Review those PRs
+knowing the lifecycle above: merging a removal
+from a managed `preinstall.d` Brewfile uninstalls the package from users'
+managed state on their next login sync, exactly like a manual removal.
+
 Bluefinctl is no longer provisioned by common. Removing its dedicated Brewfile
 uses this existing lifecycle to uninstall state-tracked copies; no separate
 cleanup script is needed. Native `ujust` recipes must not delegate to `bctl`,
