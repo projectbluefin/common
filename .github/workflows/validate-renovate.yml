@@ -1,0 +1,23 @@
+name: Validate Renovate config (candidate pin check)
+
+# Disposable consumer-validation caller for projectbluefin/actions#851.
+# Exercises repires/actions reusable-validate-renovate.yml at 4e5901e, whose
+# validator image is renovate 45.32.5, against this repo's renovate.json.
+# Close this PR once #851 lands; do not merge.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/validate-renovate.yml'
+      - 'renovate.json'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate Renovate config
+    permissions:
+      contents: read
+    uses: repires/actions/.github/workflows/reusable-validate-renovate.yml@4e5901e2187b9969f42a832695795014d8421f89
