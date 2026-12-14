@@ -294,7 +294,6 @@ brew "kpt"
 flatpak "io.kinvolk.Headlamp"
 
 # OpenLens - Kubernetes IDE
-flatpak "dev.k8slens.OpenLens"
 
 # Podman Desktop - Container Management
 flatpak "io.podman_desktop.PodmanDesktop"
