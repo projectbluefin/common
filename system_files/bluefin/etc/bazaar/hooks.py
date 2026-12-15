@@ -52,6 +52,10 @@ def spawn_chairlift(*args):
         *args,
     ])
 
+def spawn_flatpark_install(appid):
+    cmd = f'flatpak install --system flatpark {appid}'
+    spawn_and_detach(make_popup_terminal_argv(cmd))
+
 def handle_steam():
     match stage:
         case 'setup':
@@ -161,6 +165,43 @@ def handle_ide(appid_matches, brew_pkg, tap='ublue-os/tap'):
         case 'teardown':
             return 'deny'
 
+# Apps whose Flathub build is end-of-life while FlatPark ships the maintained
+# build under the same app ID. The blocklist matches by app ID only, so it would
+# hide both sources; intercept the install and take it from FlatPark instead.
+FLATPARK_HOOKS = {
+    'megasync': 'nz.mega.MEGAsync',
+}
+
+def handle_flatpark(appid):
+    match stage:
+        case 'setup':
+            if transaction_type == 'install' and transaction_appid == appid:
+                return 'ok'
+            else:
+                return 'pass'
+
+        case 'setup-dialog':
+            return 'ok'
+
+        case 'teardown-dialog':
+            if dialog_response_id == 'install-flatpark':
+                return 'ok'
+            else:
+                return 'abort'
+
+        case 'catch':
+            return 'abort'
+
+        case 'action':
+            try:
+                spawn_flatpark_install(appid)
+            except:
+                pass
+            return ''
+
+        case 'teardown':
+            return 'deny'
+
 # ---
 
 response = 'pass'
@@ -170,6 +211,8 @@ elif hook_id == 'steam':
     response = handle_steam()
 elif hook_id in IDE_HOOKS:
     response = handle_ide(*IDE_HOOKS[hook_id])
+elif hook_id in FLATPARK_HOOKS:
+    response = handle_flatpark(FLATPARK_HOOKS[hook_id])
 
 print(response)
 sys.exit(0)

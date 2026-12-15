@@ -62,6 +62,10 @@ STALE_DAYS = 365  # Flathub apps without an update this long are skipped
 EXCLUDE_FULL_DESKTOP = False  # also skip apps the full-desktop Brewfile offers
 FLATHUB_MIN_HITS = 1000
 FLATPARK_MIN_APPS = 50
+# IDs whose Flathub build is EOL while FlatPark ships the maintained one under the
+# same ID. bazaar.yaml redirects installs of these to the FlatPark remote
+# (FLATPARK_HOOKS in hooks.py), so the filter must not deny the FlatPark ref.
+PREFER_FLATPARK_IDS = {"nz.mega.MEGAsync"}
 FLATPARK_MAX_LAG_DAYS = 3
 TREND_DAYS = 21
 
@@ -129,10 +133,15 @@ def load_flathub_ids(fetch):
     return set(ids)
 
 
+def flatpark_duplicates(listed, flathub_ids):
+    """FlatPark IDs that Flathub also ships, minus the ones a Bazaar hook installs from FlatPark."""
+    return (listed & flathub_ids) - PREFER_FLATPARK_IDS
+
+
 def render_flatpark_filter(listed, flathub_ids):
-    """Generate the exact-ID intersection in Flatpak filter format."""
+    """Generate the duplicate-ID deny list in Flatpak filter format."""
     return "# Generated monthly by scripts/refresh-featured-apps.py; do not edit.\n" + "".join(
-        f"deny app/{app_id}/*\n" for app_id in sorted(listed & flathub_ids)
+        f"deny app/{app_id}/*\n" for app_id in sorted(flatpark_duplicates(listed, flathub_ids))
     )
 
 
@@ -499,7 +508,7 @@ def main(argv=None, fetch=http_get, added_dates=flatpark_added_dates, now=None):
         hits, eol = load_flathub(fetch)
         flathub_ids = load_flathub_ids(fetch)
         totals, series, listed = load_flatpark(fetch, now.date())
-        flatpark_filter = listed & flathub_ids
+        flatpark_filter = flatpark_duplicates(listed, flathub_ids)
         filter_text = render_flatpark_filter(listed, flathub_ids)
         ctx["flatpark_filter"] = flatpark_filter
         check_pins(pins, {h["app_id"] for h in hits} | flathub_ids, listed, blocklist)

@@ -265,6 +265,25 @@ def test_duplicate_filter_uses_complete_catalog_and_sorts():
     )
 
 
+def test_flatpark_filter_keeps_redirected_ids_visible():
+    # bazaar.yaml's megasync hook installs nz.mega.MEGAsync from the FlatPark
+    # remote, so the monthly filter must never deny that ref.
+    bazaar = yaml.safe_load((ROOT / "system_files/bluefin/etc/bazaar/bazaar.yaml").read_text())
+    hooks = [h["id"] for h in bazaar["hooks"] if h["when"] == "before-transaction"]
+    assert "megasync" in hooks
+    assert "deny" not in m.render_flatpark_filter(m.PREFER_FLATPARK_IDS, m.PREFER_FLATPARK_IDS)
+    # main() feeds this same set to eligible() and the report's filter diff.
+    assert m.flatpark_duplicates(
+        {"nz.mega.MEGAsync", "org.a.App"}, {"nz.mega.MEGAsync", "org.a.App"}
+    ) == {"org.a.App"}
+    assert m.render_flatpark_filter(
+        {"nz.mega.MEGAsync", "org.a.App"}, {"nz.mega.MEGAsync", "org.a.App"}
+    ) == (
+        "# Generated monthly by scripts/refresh-featured-apps.py; do not edit.\n"
+        "deny app/org.a.App/*\n"
+    )
+
+
 def test_flathub_catalog_rejects_incomplete_data():
     with pytest.raises(m.Abort, match="incomplete or invalid"):
         m.load_flathub_ids(_fake({f"{m.FLATHUB}/appstream": []}))

@@ -383,6 +383,62 @@ class TestSteamHook:
         ]
 
 # ---------------------------------------------------------------------------
+# FlatPark redirect hooks (MEGAsync)
+# ---------------------------------------------------------------------------
+
+class TestMegasyncHook:
+    def test_config_matches_only_megasync(self):
+        config = yaml.safe_load(BAZAAR_YAML.read_text())
+        hook, = [h for h in config["hooks"] if h["id"] == "megasync"]
+        assert hook["when"] == "before-transaction"
+        assert re.search(hook["check-appid-regex"], "nz.mega.MEGAsync")
+        assert not re.search(hook["check-appid-regex"], "nz.mega.MEGAsyncX")
+        assert hook["shell"] == "exec python3 /run/host/etc/bazaar/hooks.py"
+        dialog, = hook["dialogs"]
+        assert dialog["default-response-id"] == "cancel"
+
+    @pytest.mark.parametrize("transaction_type,appid,expected", [
+        ("install", "nz.mega.MEGAsync", "ok"),
+        ("update", "nz.mega.MEGAsync", "pass"),
+        ("uninstall", "nz.mega.MEGAsync", "pass"),
+        ("install", "org.gnome.Calculator", "pass"),
+    ])
+    def test_setup_intercepts_only_megasync_install(self, transaction_type, appid, expected):
+        resp, calls = _load_hooks_with_mock({
+            "BAZAAR_HOOK_ID": "megasync",
+            "BAZAAR_HOOK_STAGE": "setup",
+            "BAZAAR_TS_TYPE": transaction_type,
+            "BAZAAR_TS_APPID": appid,
+        })
+        assert resp == expected
+        assert calls == []
+
+    @pytest.mark.parametrize("stage,dialog_response,expected", [
+        ("setup-dialog", None, "ok"),
+        ("teardown-dialog", "install-flatpark", "ok"),
+        ("teardown-dialog", "cancel", "abort"),
+        ("catch", None, "abort"),
+        ("teardown", None, "deny"),
+    ])
+    def test_stage_response(self, stage, dialog_response, expected):
+        env = {"BAZAAR_HOOK_ID": "megasync", "BAZAAR_HOOK_STAGE": stage}
+        if dialog_response:
+            env["BAZAAR_HOOK_DIALOG_RESPONSE_ID"] = dialog_response
+        assert _load_hooks(env) == expected
+
+    def test_action_installs_from_flatpark_remote(self):
+        resp, calls = _load_hooks_with_mock({
+            "BAZAAR_HOOK_ID": "megasync",
+            "BAZAAR_HOOK_STAGE": "action",
+            "BAZAAR_HOOK_DIALOG_RESPONSE_ID": "install-flatpark",
+            "BAZAAR_TS_APPID": "nz.mega.MEGAsync",
+        })
+        assert resp == ""
+        assert len(calls) == 1
+        assert calls[0][:2] == ["flatpak-spawn", "--host"]
+        assert "flatpak install --system flatpark nz.mega.MEGAsync;" in calls[0][-1]
+
+# ---------------------------------------------------------------------------
 # Unknown hook ID
 # ---------------------------------------------------------------------------
 
