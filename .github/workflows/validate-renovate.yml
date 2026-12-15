@@ -20,4 +20,4 @@ jobs:
     name: Validate Renovate config
     permissions:
       contents: read
-    uses: repires/actions/.github/workflows/reusable-validate-renovate.yml@4e5901e2187b9969f42a832695795014d8421f89
+    uses: repires/actions/.github/workflows/reusable-validate-renovate.yml@4e5901e2187b9969f42a832695795014d8421f89 # v1
