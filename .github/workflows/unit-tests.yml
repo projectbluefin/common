@@ -56,6 +56,11 @@ jobs:
           brew install bats-core fish zsh
           pip install --require-hashes --only-binary=:all: -r tests/requirements.txt
 
+      - name: Install GeoClue helper test dependencies
+        # tests/test_geoclue_latitude.py skips itself without PyGObject and
+        # dbus-daemon, so install them or the suite would pass without running.
+        run: sudo apt-get install -y --no-install-recommends python3-gi gir1.2-glib-2.0 dbus-daemon libglib2.0-bin
+
       - name: Install just
         uses: taiki-e/install-action@095eb8638cdbc7cb34348b01db1cd4aec8d835ae # just
         with:
