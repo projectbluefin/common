@@ -37,21 +37,20 @@ FROM ghcr.io/projectbluefin/common:latest AS bluefin-common
 COPY --from=bluefin-common /system_files /
 ```
 
-### Copy only system configuration:
-
+### Copy only shared configuration:
 ```dockerfile
 FROM ghcr.io/projectbluefin/common:latest AS bluefin-common
 
-# Copy only /etc configuration
-COPY --from=bluefin-common /system_files/etc /etc
+# Copy shared configuration
+COPY --from=bluefin-common /system_files/shared /
 ```
 
-### Copy only the image opinion:
+### Copy only Bluefin-specific configuration:
 ```dockerfile
 FROM ghcr.io/projectbluefin/common:latest AS bluefin-common
 
-# Copy only /usr/share configuration
-COPY --from=bluefin-common /system_files/usr /usr
+# Copy Bluefin-specific configuration
+COPY --from=bluefin-common /system_files/bluefin /
 ```
 
 ## Flatpak Customization
