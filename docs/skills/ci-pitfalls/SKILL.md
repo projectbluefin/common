@@ -51,8 +51,8 @@ an old incident does not establish present behavior.
 ## Brewfile metadata validation must preserve the actual failure
 
 `just check-brewfiles` runs `scripts/validate-brewfiles.sh`, the same entrypoint
-as `.github/workflows/validate-brewfiles.yaml`. It checks every shared Brewfile,
-not only changed entries. The workflow also triggers for validator/test changes.
+as `.github/workflows/validate-brewfiles.yaml`. It checks every shared and OEM
+(`ublue-os/oem/*/packages.Brewfile`) Brewfile, not only changed entries. The workflow also triggers for validator/test changes.
 This is networked and syncs the declared taps, so it stays outside `just check`.
 
 Sync the complete declared tap set before checking any package names. Per-file
