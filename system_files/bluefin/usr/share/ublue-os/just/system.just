@@ -350,9 +350,25 @@ verify issue_number:
     JOURNAL_SNIPPET=""
     if [[ "${RESULT}" == "still-broken" || "${RESULT}" == "different" ]]; then
         if gum confirm "Include recent journal logs for debugging? (last 50 lines of relevant services)" --default=false; then
+            # Scrub home paths, MAC addresses, IPv6, IPv4 and the local hostname.
+            # MAC runs before IPv6 (both use colons); IPv6 needs "::" or all 8
+            # groups so clock times like 14:54:30 are left alone.
+            HOSTNAME_FILE="${HOSTNAME_FILE:-/etc/hostname}"
+            LOCAL_HOST="$(tr -d '[:space:]' < "${HOSTNAME_FILE}" 2>/dev/null || true)"
+            [[ -n "${LOCAL_HOST}" ]] || LOCAL_HOST="$(hostname 2>/dev/null || true)"
+            HOST_SED=()
+            if [[ -n "${LOCAL_HOST}" ]]; then
+                HOST_RE="$(printf '%s' "${LOCAL_HOST}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
+                HOST_SED=(-e "s/${HOST_RE}/<hostname>/Ig")
+            fi
             JOURNAL_SNIPPET="$(journalctl --no-pager -b -n 50 --priority=err..emerg 2>/dev/null \
-                | sed -E 's|/home/[^/[:space:]]+/|/home/<redacted>/|g' \
-                | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' || echo "")"
+                | sed -E \
+                    -e 's|/home/[^/[:space:]]+/|/home/<redacted>/|g' \
+                    -e 's/(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)/\1<mac>\3/g' \
+                    -e 's/(^|[^0-9A-Za-z:])([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}([^0-9A-Za-z:]|$)/\1<ipv6>\3/g' \
+                    -e 's/(^|[^0-9A-Za-z:])(([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?(%[0-9A-Za-z_.-]+)?([^0-9A-Za-z:]|$)/\1<ipv6>\7/g' \
+                    -e 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' \
+                    "${HOST_SED[@]}" || echo "")"
         fi
     fi
 

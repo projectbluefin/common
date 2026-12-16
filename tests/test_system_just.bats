@@ -488,3 +488,32 @@ MOCK
     grep -q "gh issue comment 888 --repo projectbluefin/dakota" "${COMMAND_LOG}"
     [[ "$output" == *"/home/<redacted>/file <ip>"* ]]
 }
+
+@test "verify: journal scrub removes hostname, IPv6 and MAC addresses" {
+    _setup_issue_mocks
+    _write_mock "journalctl" <<'MOCK'
+#!/bin/bash
+printf 'Dec 16 14:54:30 myhost-01 NM: link aa:bb:cc:dd:ee:ff addr fe80::1a2b:3c4d:5e6f:7a8b%eth0 and 2001:db8:0:0:0:0:0:1 and ::1 host MyHost-01 ip 10.0.0.2\n'
+MOCK
+    _extract_recipe "verify" "${WORKDIR}/verify.sh"
+    printf '{"image-name":"dakota","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
+    printf 'test-machine-id\n' > "${WORKDIR}/machine-id"
+    printf 'myhost-01\n' > "${WORKDIR}/hostname"
+
+    _run_recipe "verify.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/machine-id" \
+        HOSTNAME_FILE="${WORKDIR}/hostname" \
+        ISSUE_NUMBER=889 \
+        MOCK_CHOOSE="❌ Still broken" \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"myhost-01"* ]]
+    [[ "$output" != *"MyHost-01"* ]]
+    [[ "$output" != *"aa:bb:cc"* ]]
+    [[ "$output" != *"fe80"* ]]
+    [[ "$output" != *"2001:db8"* ]]
+    [[ "$output" != *"10.0.0.2"* ]]
+    [[ "$output" == *"<hostname>"* && "$output" == *"<mac>"* && "$output" == *"<ipv6>"* ]]
+    [[ "$output" == *"14:54:30"* ]]
+}
