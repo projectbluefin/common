@@ -4,19 +4,12 @@ Part of [ci-tooling](../SKILL.md) — Renovate OCI digest tracking, Renovate for
 
 ---
 
-## Renovate coverage for the Copilot setup workflow
+## Copilot setup workflow coverage
 
-GitHub recognizes the Copilot setup workflow at
-`.github/workflows/copilot-setup-steps.yml`. That location also puts it in the
-repository's normal workflow security and Python install-pin checks.
-`renovate.json` lists this exact path in the built-in `github-actions` manager's
-`managerFilePatterns`, so its action pins receive the same digest tracking and
-package rules as other workflows. The file uses ordinary workflow syntax, so
-it needs no custom regex manager.
-
-Renovate [adds these patterns to its defaults](https://docs.renovatebot.com/configuration-options/#managerfilepatterns).
-Keep the exact path and the coverage test in `tests/test_renovate_config.py`
-together if the setup workflow moves again.
+Renovate's default `github-actions` discovery covers
+`.github/workflows/copilot-setup-steps.yml`, so its action pins use the same
+digest tracking and package rules as other workflow files. The workflow also
+uses the repository's standard workflow security and Python install-pin checks.
 
 ## Renovate OCI digest tracking
 

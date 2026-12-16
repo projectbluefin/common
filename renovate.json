@@ -3,11 +3,6 @@
   "extends": [
     "local>projectbluefin/renovate-config"
   ],
-  "github-actions": {
-    "managerFilePatterns": [
-      "/^\\.github/workflows/copilot-setup-steps\\.yml$/"
-    ]
-  },
   "pip-compile": {
     "managerFilePatterns": [
       "/^tests/requirements\\.txt$/"
