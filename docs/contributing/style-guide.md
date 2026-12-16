@@ -152,7 +152,7 @@ curated-config-paths:
 ### Multi-stage Pattern
 ```dockerfile
 FROM docker.io/library/alpine:latest AS build
-RUN apk add just curl
+RUN apk add curl
 
 # Processing steps...
 RUN install -d /out/shared/usr/share && \

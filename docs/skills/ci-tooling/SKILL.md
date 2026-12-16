@@ -109,9 +109,8 @@ locally.
 
 - Auto-fix hooks **modify files and abort the commit**. Re-stage changed files and rerun before retrying.
 - AI-authored commits should carry both trailers (`Assisted-by:` + `Co-authored-by: Copilot`) — convention only, not a CI gate.
-- `.github/release-state.yaml` is validated with `check-jsonschema` against the pinned schema in `projectbluefin/actions`.
 
-See [pre-commit-conventions.md](references/pre-commit-conventions.md) for auto-fix handling, attribution, release-state validation, and the shipped agent bundle.
+See [pre-commit-conventions.md](references/pre-commit-conventions.md) for auto-fix handling, attribution, and the shipped agent bundle.
 
 ---
 
@@ -139,5 +138,5 @@ compulsory split, or generated-copy update.
 |---|---|
 | [ACTIONS-SECURITY.md](../../../ACTIONS-SECURITY.md) | Organization GitHub Actions security baseline (top-level `permissions: {}`, SHA pinning, `pull_request_target` scoping, checksum verification). |
 | [references/sha-pinning.md](references/sha-pinning.md) | Full SHA pinning policy, how to find/update SHAs, internal refs, Floating-tag guard regex and exemptions, Renovate vs pre-commit. |
-| [references/pre-commit-conventions.md](references/pre-commit-conventions.md) | Auto-fix handling, attribution, release-state validation, and the shipped agent bundle. |
+| [references/pre-commit-conventions.md](references/pre-commit-conventions.md) | Auto-fix handling, attribution, and the shipped agent bundle. |
 | [references/renovate-and-tools.md](references/renovate-and-tools.md) | Renovate OCI digest tracking, Renovate Actions coverage outside `.github/workflows`, fork processing in the org runner, Trivy scan-image archive input, multi-arch build matrix, Shellcheck in validate.yml, Renovate versioned-binary tracking. |

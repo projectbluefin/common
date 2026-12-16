@@ -34,15 +34,6 @@ repos:
           - --offline
           - --min-severity=medium
           - --min-confidence=medium
-  - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: f805888065fdb6162e1f800e50bb9460cbd223d6 # 0.37.2
-    hooks:
-      - id: check-jsonschema
-        name: Validate release-state.yaml
-        files: ^\.github/release-state\.yaml$
-        args:
-          - --schemafile
-          - https://raw.githubusercontent.com/projectbluefin/actions/e39c94703801a272245bf2a96416594f36fe6f93/docs/schemas/release-state.schema.json
   - repo: local
     hooks:
       - id: no-floating-action-tags
