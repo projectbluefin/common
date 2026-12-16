@@ -50,6 +50,14 @@ run_cmd() {
     [ "${output}" = "Forged on May 27 2026" ]
 }
 
+@test "fastfetch jsonc: Forged-on uses the calendar year, not the ISO week-year" {
+    # 2025-12-29 falls in ISO week 1 of 2026, so %G would print 2026.
+    printf '2025-12-29\n' >"${WORKDIR}/var/lib/ublue-os/install-date"
+    run_cmd "Forged on"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "Forged on Dec 29 2025" ]
+}
+
 @test "fastfetch jsonc: Forged-on falls back to /var/log without a record" {
     # The fallback keeps the original /var/log heuristic (oldest ctime entry).
     # Assert the record path is not consulted and a date still prints.
