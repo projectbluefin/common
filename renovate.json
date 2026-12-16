@@ -5,7 +5,7 @@
   ],
   "github-actions": {
     "managerFilePatterns": [
-      "/^\\.github/copilot-setup-steps\\.yml$/"
+      "/^\\.github/workflows/copilot-setup-steps\\.yml$/"
     ]
   },
   "pip-compile": {
