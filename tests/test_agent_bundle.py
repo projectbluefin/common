@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERATE_SKILL_INDEX = REPO_ROOT / "scripts/generate_skill_index.py"
+REPO_MAP_SOURCE_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*`(docs/skills/[^`<*]+)`\s*\|$", re.M)
 
 
 def load_generate_skill_index():
@@ -36,24 +38,32 @@ def redirect_to(mod, repo_root: Path) -> None:
     mod.SKILLS_DIR = repo_root / "docs" / "skills"
 
 
-def write_skill(path: Path, *, scope: str | None) -> None:
+def write_skill(
+    path: Path,
+    *,
+    scope: str | None,
+    skill_id: str | None = None,
+    body: str = "Body\n",
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    sid = skill_id or (path.parent.name if path.name == "SKILL.md" else path.stem)
+    entry = f"docs/skills/{sid}/SKILL.md" if path.name == "SKILL.md" else f"docs/skills/{path.name}"
     lines = [
-        f"id: {path.stem}",
-        f"name: {path.stem}",
-        f'one_line_purpose: "{path.stem} purpose"',
-        f"entry_point: docs/skills/{path.name}",
+        f"id: {sid}",
+        f"name: {sid}",
+        f'one_line_purpose: "{sid} purpose"',
+        f"entry_point: {entry}",
         "category: reference",
         "status: active",
         "tags: [docs]",
-        f'description: "{path.stem} description"',
+        f'description: "{sid} description"',
         'version: "1.0"',
         'last_updated: "2026-08-01"',
     ]
     if scope:
         lines.append(f"scope: {scope}")
     lines += ["metadata:", "  type: reference"]
-    path.write_text("---\n" + "\n".join(lines) + "\n---\n\nBody\n")
+    path.write_text("---\n" + "\n".join(lines) + "\n---\n\n" + body)
 
 
 def bundle_dir(repo_root: Path) -> Path:
@@ -211,4 +221,182 @@ def test_broken_declared_skill_cannot_be_silently_removed(
 
     assert run(mod, monkeypatch, "--check") == 1
     assert run(mod, monkeypatch, "--write") == 1
+    assert {p.relative_to(bundle): p.read_bytes() for p in bundle.rglob("*") if p.is_file()} == before
+
+
+def test_committed_bundle_has_no_broken_local_links() -> None:
+    """Every local Markdown link across system_files/shared/usr/share/ublue-os/agent/**/*.md
+    must resolve to an existing file inside the shipped bundle, and every source
+    path in repo-map.md must exist in the repository."""
+    mod = load_generate_skill_index()
+    bundle = bundle_dir(REPO_ROOT)
+    md_files = sorted(bundle.rglob("*.md"))
+    assert md_files, "expected Markdown files in the shipped agent bundle"
+
+    assert mod.check_bundle_links() == []
+
+    # Verify repo-map.md source paths exist in the repository so deleted skills
+    # (such as devmode.md) cannot leave dangling entries behind.
+    repo_map = (bundle / "repo-map.md").read_text()
+    mapped = REPO_MAP_SOURCE_RE.findall(repo_map)
+    assert mapped, "expected on-device skill rows in agent/repo-map.md"
+    missing_sources = [
+        (skill_id, src) for skill_id, src in mapped if not (REPO_ROOT / src).is_file()
+    ]
+    assert missing_sources == []
+
+
+def test_directory_skill_bundles_references_and_rewrites_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    skills = tmp_path / "docs" / "skills"
+    (tmp_path / "ACTIONS-SECURITY.md").write_text("# Security\n")
+    write_skill(skills / "repo-only.md", scope=None)
+    write_skill(
+        skills / "alpha" / "SKILL.md",
+        scope="on-device",
+        body=(
+            "See [details](references/details.md) and "
+            "[section](references/details.md#sec).\n"
+            "Repo docs: [repo-only](../repo-only.md) and "
+            "[`ACTIONS-SECURITY.md`](../../../ACTIONS-SECURITY.md).\n"
+            "Ignore inline `[not-a-link](missing.md)`.\n"
+            "```markdown\n"
+            "[fenced-link](also-missing.md)\n"
+            "```\n"
+        ),
+    )
+    refs = skills / "alpha" / "references"
+    refs.mkdir(parents=True)
+    (refs / "details.md").write_text(
+        "Part of [alpha](../SKILL.md). See [sibling](sibling.md).\n"
+    )
+    (refs / "sibling.md").write_text("Part of [alpha](../SKILL.md).\n")
+
+    mod = load_generate_skill_index()
+    redirect_to(mod, tmp_path)
+
+    assert run(mod, monkeypatch, "--write") == 0
+    assert run(mod, monkeypatch, "--check") == 0
+
+    bundle = bundle_dir(tmp_path)
+    alpha_text = (bundle / "skills/alpha.md").read_text()
+    assert "[details](alpha/references/details.md)" in alpha_text
+    assert "[section](alpha/references/details.md#sec)" in alpha_text
+    assert (
+        "[repo-only](https://github.com/projectbluefin/common/blob/main/docs/skills/repo-only.md)"
+        in alpha_text
+    )
+    assert (
+        "[`ACTIONS-SECURITY.md`](https://github.com/projectbluefin/common/blob/main/ACTIONS-SECURITY.md)"
+        in alpha_text
+    )
+    assert "`[not-a-link](missing.md)`" in alpha_text
+    assert "[fenced-link](also-missing.md)" in alpha_text
+
+    details_text = (bundle / "skills/alpha/references/details.md").read_text()
+    assert "ON-DEVICE EDITION" in details_text
+    assert "[alpha](../../alpha.md)" in details_text
+    assert "[sibling](sibling.md)" in details_text
+    assert mod.check_bundle_links() == []
+
+
+def test_write_bundle_removes_stale_references_and_empty_dirs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    skills = tmp_path / "docs" / "skills"
+    write_skill(
+        skills / "alpha" / "SKILL.md",
+        scope="on-device",
+        body="See [a](references/a.md).\n",
+    )
+    refs = skills / "alpha" / "references"
+    refs.mkdir(parents=True)
+    (refs / "a.md").write_text("Part of [alpha](../SKILL.md).\n")
+    (refs / "b.md").write_text("Extra ref.\n")
+
+    mod = load_generate_skill_index()
+    redirect_to(mod, tmp_path)
+    assert run(mod, monkeypatch, "--write") == 0
+
+    bundle = bundle_dir(tmp_path)
+    assert (bundle / "skills/alpha/references/b.md").exists()
+
+    # Removing one reference file should be detected by --check and cleaned by --write.
+    (refs / "b.md").unlink()
+    assert run(mod, monkeypatch, "--check") == 1
+    assert run(mod, monkeypatch, "--write") == 0
+    assert not (bundle / "skills/alpha/references/b.md").exists()
+    assert (bundle / "skills/alpha/references/a.md").exists()
+    assert run(mod, monkeypatch, "--check") == 0
+
+    # Removing scope: on-device should remove both the skill copy and its references tree.
+    skill_file = skills / "alpha" / "SKILL.md"
+    skill_file.write_text(skill_file.read_text().replace("scope: on-device\n", ""))
+    assert run(mod, monkeypatch, "--write") == 0
+    assert not (bundle / "skills/alpha.md").exists()
+    assert not (bundle / "skills/alpha").exists()
+    assert run(mod, monkeypatch, "--check") == 0
+
+
+def test_check_fails_on_reference_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    skills = tmp_path / "docs" / "skills"
+    write_skill(
+        skills / "alpha" / "SKILL.md",
+        scope="on-device",
+        body="See [a](references/a.md).\n",
+    )
+    refs = skills / "alpha" / "references"
+    refs.mkdir(parents=True)
+    (refs / "a.md").write_text("Original.\n")
+
+    mod = load_generate_skill_index()
+    redirect_to(mod, tmp_path)
+    assert run(mod, monkeypatch, "--write") == 0
+
+    (refs / "a.md").write_text("Edited.\n")
+    assert run(mod, monkeypatch, "--check") == 1
+    assert "is stale" in capsys.readouterr().err
+
+
+def test_check_fails_on_broken_local_link_in_bundle_doc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    repo_root = on_device_tree(tmp_path)
+    mod = load_generate_skill_index()
+    redirect_to(mod, repo_root)
+    assert run(mod, monkeypatch, "--write") == 0
+
+    (repo_root / "README.md").write_text("# Root\n")
+    bundle = bundle_dir(repo_root)
+    (bundle / "SKILL.md").write_text(
+        "| Broken | [missing](skills/devmode.md) |\n"
+        "| Escape | [root](../../../../../README.md) |\n"
+    )
+
+    assert run(mod, monkeypatch, "--check") == 1
+    err = capsys.readouterr().err
+    assert "skills/devmode.md" in err
+    assert "../../../../../README.md" in err
+
+
+def test_broken_source_link_fails_cleanly_without_corrupting_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    repo_root = on_device_tree(tmp_path)
+    mod = load_generate_skill_index()
+    redirect_to(mod, repo_root)
+    assert run(mod, monkeypatch, "--write") == 0
+    bundle = bundle_dir(repo_root)
+    before = {p.relative_to(bundle): p.read_bytes() for p in bundle.rglob("*") if p.is_file()}
+
+    alpha = repo_root / "docs" / "skills" / "alpha.md"
+    alpha.write_text(alpha.read_text() + "See [nope](references/nope.md).\n")
+
+    assert run(mod, monkeypatch, "--check") == 1
+    assert "broken relative link" in capsys.readouterr().err
+    assert run(mod, monkeypatch, "--write") == 1
+    assert "broken relative link" in capsys.readouterr().err
     assert {p.relative_to(bundle): p.read_bytes() for p in bundle.rglob("*") if p.is_file()} == before

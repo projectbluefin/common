@@ -86,7 +86,7 @@ current, provisioned or safe to reuse.
    a credential or `secrets.NEW_THING` reference. If a human independently
    considers a new credential, a **security-review issue in
    `projectbluefin/common`** is required before provisioning or referencing
-   it; stop at the [human security gate](human-gates.md).
+   it; stop at the [human security gate](https://github.com/projectbluefin/common/blob/main/docs/skills/human-gates.md).
 3. **Existing cross-repo bots use their reviewed App identity.** MERGERAPTOR
    and BLUEFINBOT are existing bot identities, not a reason to register a new
    App or extend credentials to another repository.
@@ -100,7 +100,7 @@ current, provisioned or safe to reuse.
 
 ## Enforcement
 
-- **Actions security baseline:** [`ACTIONS-SECURITY.md`](../../ACTIONS-SECURITY.md) defines token permissions and credential scoping across workflows.
+- **Actions security baseline:** [`ACTIONS-SECURITY.md`](https://github.com/projectbluefin/common/blob/main/ACTIONS-SECURITY.md) defines token permissions and credential scoping across workflows.
 - **CI gate:** `pat-ban.yml` in `projectbluefin/actions` blocks any PR that introduces a `secrets.XXX` reference not in the approved list above.
 - **Human gate:** Any new secret addition is a Design gate — stop and request maintainer approval.
 - **Not automated in this repo:** there is no pre-commit hook that scans for new
