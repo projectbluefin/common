@@ -52,7 +52,7 @@
       "type": "command",
       "key": "󰔠",
       "keyColor": "#eed49f",
-      "text": "d=$(cat /var/lib/ublue-os/install-date 2>/dev/null); [ -n \"$d\" ] || d=$(ls -alct /var/log --time-style=full-iso|tail -1|awk '{print $6}'); date -d\"$d\" +'Forged on %b %d %G'",
+      "text": "d=$(cat /var/lib/ublue-os/install-date 2>/dev/null); [ -n \"$d\" ] || d=$(ls -alct /var/log --time-style=full-iso|tail -1|awk '{print $6}'); date -d\"$d\" +'Forged on %b %d %Y'",
       "shell": "/bin/bash"
     },
     "break",
