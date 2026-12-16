@@ -9,7 +9,7 @@ FROM docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549
 
 COPY --from=ghcr.io/projectbluefin/bluefin-wallpapers-gnome:latest@sha256:e8cf0f17d734099cf1381e8108518273493e258f11936831faadc924cd46b5b5 / /out/bluefin/usr/share
 
-RUN apk add just curl
+RUN apk add curl
 
 # ChairLift ships only as a user-scoped Homebrew cask, which cannot install
 # root-owned files. Install the pkexec helper, its PolicyKit policy and the
