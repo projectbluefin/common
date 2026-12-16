@@ -44,6 +44,9 @@ case "$IMAGE_NAME" in
     dakota*)
         printf '%s\n' "projectbluefin/dakota"
         ;;
+    utah*)
+        printf '%s\n' "projectbluefin/utah"
+        ;;
     *)
         # No name, an unrecognised fork, or a Bluefin-family image: Bluefin and
         # Bluefin LTS destinations are archived and refuse new issues, so these

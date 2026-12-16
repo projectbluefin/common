@@ -34,6 +34,25 @@ logs-last-boot:
 # Enroll Nvidia driver & KMOD signing key for secure boot - Enter password "universalblue" if prompted
 enroll-secure-boot-key:
     #!/usr/bin/bash
+    DAKOTA_SECURE_BOOT="${DAKOTA_SECURE_BOOT:-/usr/libexec/dakota-secure-boot}"
+    if [ -x "${DAKOTA_SECURE_BOOT}" ]; then
+        if [ ! -t 0 ]; then
+            echo "Interactive terminal required" >&2
+            exit 1
+        fi
+        exec sudo "${DAKOTA_SECURE_BOOT}" enroll
+    fi
+    # Utah has no Secure Boot key of its own (projectbluefin/utah#1225): refuse
+    # rather than import the universalblue akmods key below.
+    UTAH_SECURE_BOOT="${UTAH_SECURE_BOOT:-/usr/libexec/utah-secure-boot}"
+    if [ -x "${UTAH_SECURE_BOOT}" ]; then
+        echo "There is no Utah Secure Boot key to enroll, and none is needed." >&2
+        echo "This chain is Fedora's: shim and GRUB come from Fedora, and the signature on" >&2
+        echo "the kernel, systemd-boot and out-of-tree modules is being taken upstream in" >&2
+        echo "Fedora and Hummingbird (projectbluefin/utah#1379, #1380, #1381)." >&2
+        echo "Run 'ujust secure-boot-status' to see what this machine trusts today." >&2
+        exit 1
+    fi
     ENROLLMENT_PASSWORD="universalblue"
     sudo bash <<EOF
     mokutil --timeout -1

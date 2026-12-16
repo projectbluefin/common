@@ -54,8 +54,9 @@ for arg in "$@"; do
         exit 0
     fi
 done
-# Release body extraction or latest .body
-echo "mock changelog body"
+# Release body extraction or latest .body. MOCK_BODY set to "" stands in for a
+# repo with no releases, where `.body // empty` prints nothing.
+echo "${MOCK_BODY-mock changelog body}"
 EOF
     chmod +x "${MOCKDIR}/jq"
 
@@ -99,6 +100,20 @@ EOF
 
 teardown() {
     rm -rf "${WORKDIR}"
+}
+
+# A repo with no releases (projectbluefin/utah) must not print "null".
+@test "changelog: utah with no releases prints a commits pointer, not null" {
+    MOCK_NAME="utah" MOCK_TAG="testing" MOCK_BODY="" run bash "${SCRIPT_FILE}"
+    [ "${status}" -eq 0 ]
+    grep -q "projectbluefin/utah/releases/latest" "${CURL_CALLS}"
+    [[ "${output}" == *"No release notes are published for projectbluefin/utah."* ]]
+    [[ "${output}" == *"https://github.com/projectbluefin/utah/commits"* ]]
+    [[ "${output}" != *"null"* ]]
+}
+
+@test "changelog: latest-release fallback guards a missing body" {
+    grep -Fq "jq -r '.body // empty'" "${CHANGELOG_JUST}"
 }
 
 # ---------------------------------------------------------------------------
