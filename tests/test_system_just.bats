@@ -493,7 +493,7 @@ MOCK
     _setup_issue_mocks
     _write_mock "journalctl" <<'MOCK'
 #!/bin/bash
-printf '%s\n' 'Dec 16 14:54:30 myhost-01 NM: link aa:bb:cc:dd:ee:ff addr fe80::1a2b:3c4d:5e6f:7a8b%eth0 and 2001:db8:0:0:0:0:0:1 and ::1 host MyHost-01 ip 10.0.0.2'
+printf '%s\n' 'Dec 16 14:54:30 myhost-01 NM: link aa:bb:cc:dd:ee:ff addr fe80::1a2b:3c4d:5e6f:7a8b%eth0 and 2001:db8:0:0:0:0:0:1 and ::1 host MyHost-01 ip 10.0.0.2 peers 11:22:33:44:55:66 99:88:77:66:55:44 dns fe80::2 2001:db8::5 mapped ::ffff:192.168.1.20 end'
 MOCK
     _extract_recipe "verify" "${WORKDIR}/verify.sh"
     printf '{"image-name":"dakota","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
@@ -514,6 +514,9 @@ MOCK
     [[ "$output" != *"fe80"* ]]
     [[ "$output" != *"2001:db8"* ]]
     [[ "$output" != *"10.0.0.2"* ]]
+    [[ "$output" != *"99:88:77"* ]]
+    [[ "$output" != *"2001:db8::5"* ]]
+    [[ "$output" != *"192.168"* ]]
     [[ "$output" == *"<hostname>"* && "$output" == *"<mac>"* && "$output" == *"<ipv6>"* ]]
     [[ "$output" == *"14:54:30"* ]]
 }
