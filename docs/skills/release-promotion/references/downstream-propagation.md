@@ -1,6 +1,6 @@
 # How common Updates Reach Downstream :testing Builds
 
-Part of [release-promotion](../SKILL.md) — The two canonical propagation paths (Renovate digest bump for utah, BST daily cron for dakota), max propagation delays, and how to poke each path manually.
+Part of [release-promotion](../SKILL.md) — The two canonical propagation paths (Renovate digest bump for utah from `common:latest`, weekly release tag tracking for dakota through the BST daily cron), max propagation delays, and how to poke each path manually.
 
 ---
 
@@ -21,11 +21,11 @@ gh workflow run renovate.yml --repo projectbluefin/renovate-config
 
 ### dakota (BST daily cron — canonical)
 
-Dakota does **not** consume `common` as an OCI digest. It tracks common via a `git_repo` BST source in `elements/bluefin/common.bst` pinned to a git ref on `common/main`. `track-bst-sources.yml` in dakota runs daily at 06:00 UTC and accepts `workflow_dispatch`.
+Dakota does **not** consume `common` as an OCI digest. It tracks weekly `YY.MM.N` release tags via a `git_repo` BST source in `elements/bluefin/common.bst`. `track-bst-sources.yml` in dakota runs daily at 06:00 UTC and accepts `workflow_dispatch`; Mergeraptor opens the bundle PR against `testing`.
 
-Max propagation delay: ~24 hours.
+Max propagation delay: ~24 hours from the weekly `YY.MM.N` release tag (not from every `common:latest` publish; utah follows that separate path).
 
 **To poke manually:**
 ```bash
-gh workflow run track-bst-sources.yml --repo projectbluefin/dakota -f group=auto-merge
+gh workflow run track-bst-sources.yml --repo projectbluefin/dakota -f group=bundle
 ```

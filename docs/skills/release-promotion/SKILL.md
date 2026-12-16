@@ -12,7 +12,7 @@ status: active
 dependencies: []
 tags: [release, promotion, staging]
 description: >-
-  Promotion criteria, monthly release cadence, hotfix procedure, and artifact
+  Promotion criteria, weekly release cadence, hotfix procedure, and artifact
   verification for projectbluefin/common. Use when cutting a release,
   understanding the promotion pipeline, or verifying release artifacts.
 metadata:
@@ -21,12 +21,12 @@ metadata:
 
 # Release and promotion — common
 
-Load this when cutting a release, evaluating whether a monthly tag is safe to create, doing a hotfix, or verifying signed artifacts.
+Load this when cutting a release, evaluating whether a weekly tag is safe to create, doing a hotfix, or verifying signed artifacts.
 
 ## When to Use
 
-- Cutting or evaluating a monthly release tag
-- Doing a hotfix outside the monthly window
+- Cutting or evaluating a weekly release tag
+- Doing a hotfix outside the weekly window
 - Verifying cosign signatures, SBOM, or SLSA attestations on a published image
 - Understanding how common changes propagate to downstream `:testing` builds
 - Debugging the testing→main squash promotion pipeline
@@ -46,17 +46,19 @@ A `common` release is safe when **all** of the following are true:
 | Criterion | How to verify |
 |---|---|
 | Post-merge E2E is green | Check `.github/workflows/e2e.yml` run on latest `main` commit |
-| No PRs on `hold` targeting `main` | `gh pr list --repo projectbluefin/common --search "label:hold" --base main` |
 | No open P0 issues | `~/src/hive-status` — zero 🔴 blockers |
 
-If any criterion fails, **do not tag a release**. File or escalate the blocker issue and wait.
+The scheduled weekly workflow enforces only the skip-on-no-commits rule. Treat the criteria above as manual review checks before dispatching a release or promoting it; escalate blockers rather than tagging over them.
+
+`hold` PRs targeting `main` do **not** block scheduled weekly releases. If you are dispatching manually, check them with `gh pr list --repo projectbluefin/common --search "label:hold" --base main`.
 
 ---
 
-## Monthly release cadence
+## Weekly release cadence
 
-- **Schedule:** 1st of every month at 00:00 UTC (`release.yml` cron)
-- **Tag format:** `v<YEAR>.<MONTH>` — e.g., `v2026.06`
+- **Schedule:** Every Wednesday at 00:00 UTC (`release.yml` cron)
+- **Tag format:** `<YY>.<MM>.<N>` — e.g., `26.12.1`; `N` resets to 1 each month
+- **Skip rule:** No release when there are no commits since the previous release tag
 - **What it creates:** A GitHub Release with a changelog since the previous tag, pointing at the current `main` HEAD
 - **What it does NOT do:** Promote or retag the OCI image — `:latest` is always the most recent merge to `main`
 
@@ -64,11 +66,11 @@ If any criterion fails, **do not tag a release**. File or escalate the blocker i
 
 ## Emergency hotfix release
 
-When a critical fix needs a versioned tag outside the monthly window:
+When a critical fix needs a versioned tag outside the weekly window:
 
 1. Merge the fix to `main` via normal PR process
 2. Verify all promotion criteria above are met
-3. Run `release.yml` manually via `workflow_dispatch` — it will tag the current `main` with the current month's tag (or create a patch tag manually with `gh release create`)
+3. Run `release.yml` manually via `workflow_dispatch` — it will tag the current `main` with the next `<YY>.<MM>.<N>` tag when commits are pending
 4. Notify downstream image repos if the fix affects their builds
 
 ---
@@ -77,7 +79,7 @@ When a critical fix needs a versioned tag outside the monthly window:
 
 | Rationalization | Reality |
 |---|---|
-| "E2E is green, so we can tag." | Check **all four** criteria — E2E alone is not sufficient. |
+| "E2E is green, so we can tag." | Check **both** criteria — E2E alone is not sufficient. |
 | "The promotion PR will auto-merge once CI passes." | Merge queue enqueue can fail due to required status checks not completing; verify after squash branch rebuild. |
 | "The squash conflict is from someone else's PR." | You can still fix the squash branch — see [troubleshooting](references/troubleshooting.md). |
 | "The `ci(promote):` PR title is what triggers execute-release." | `execute-release.yml` matches the commit message that lands on the target branch (`chore: promote ...`), not the PR title. |
@@ -91,7 +93,7 @@ When a critical fix needs a versioned tag outside the monthly window:
 
 ## Verification
 
-- [ ] Confirm all four promotion criteria are met before tagging
+- [ ] Confirm both promotion criteria are met before tagging
 - [ ] For artifact verification: run `gh attestation verify` (keyless, post-2026-06-11), not just cosign verify
 - [ ] After a hotfix: notify downstream repos if the fix affects their builds
 - [ ] After a squash branch rebuild: wait for `PR Validation — testsuite` to complete before enqueuing
