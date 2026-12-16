@@ -1,6 +1,6 @@
 # system_files/ — Overlay Layers
 
-This directory contains the filesystem overlays applied to the OCI image. Three layers are merged at build time, with later layers winning on conflicts:
+This directory contains the filesystem overlays applied to the OCI image. Two layers are merged at build time, with later layers winning on conflicts:
 
 ## Layers
 
@@ -19,11 +19,6 @@ Applied only to the **Bluefin GNOME desktop** variants. Contains:
 
 **Rule:** A file goes in `bluefin/` if it is specific to the GNOME desktop, Bluefin product identity, or has no meaning on headless or non-GNOME variants.
 
-### `nvidia/`
-Applied to the **NVIDIA GPU** image variant. Contains only NVIDIA-specific runtime configuration.
-
-**Rule:** A file goes in `nvidia/` if it only makes sense when an NVIDIA GPU is present.
-
 ## Build-time additions
 
 The Containerfile also copies generated artifacts into the layers:
@@ -41,7 +36,7 @@ When converting a personal config that calls `umotd`, remove or replace that com
 
 OEM-specific hooks, udev rules, and assets all live in `shared/` so they are present on every variant. Hooks detect hardware at runtime via DMI strings and exit immediately on non-matching hardware — runtime cost is negligible.
 
-See `docs/skills/oem-hardware-hooks.md` for the OEM hook system.
+See `docs/skills/oem-hardware-hooks/SKILL.md` for the OEM hook system.
 
 ## Ghostty SSH compatibility
 
