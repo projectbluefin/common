@@ -13,6 +13,25 @@
 #
 # zmodload zsh/zprof
 
+# Brew completions must be linked and on fpath before compinit scans it.
+if [[ -o interactive ]] && [[ -d /home/linuxbrew/.linuxbrew ]]; then
+  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+  if type brew &>/dev/null; then
+    if [[ -w /home/linuxbrew/.linuxbrew ]]; then
+      if [[ ! -L "$(brew --prefix)/share/zsh/site-functions/_brew" ]]; then
+        brew completions link
+      fi
+    fi
+  fi
+fi
+
+# load brew autocomplete
+if [ -d "/home/linuxbrew/.linuxbrew/share/zsh/site-functions" ]; then
+    fpath+=(/home/linuxbrew/.linuxbrew/share/zsh/site-functions)
+fi
+
+setopt EXTENDED_GLOB      # Needed for file modification glob modifiers with compinit.
+
 # Load and initialize the completion system ignoring insecure directories with a
 # cache time of 20 hours, so it should almost always regenerate the first time a
 # shell is opened each day.
@@ -31,15 +50,6 @@ fi
 unset _comp_path
 
 #
-# Completions
-#
-
-# load brew autocomplete
-if [ -d "/home/linuxbrew/.linuxbrew/share/zsh/site-functions" ]; then
-    fpath+=(/home/linuxbrew/.linuxbrew/share/zsh/site-functions)
-fi
-
-#
 # Options
 #
 
@@ -52,7 +62,6 @@ setopt PATH_DIRS          # Perform path search even on command names with slash
 setopt AUTO_MENU          # Show completion menu on a successive tab press.
 setopt AUTO_LIST          # Automatically list choices on ambiguous completion.
 setopt AUTO_PARAM_SLASH   # If completed parameter is a directory, add a trailing slash.
-setopt EXTENDED_GLOB      # Needed for file modification glob modifiers with compinit.
 unsetopt MENU_COMPLETE    # Do not autoselect the first completion entry.
 unsetopt FLOW_CONTROL     # Disable start/stop characters in shell editor.
 setopt interactivecomments  # Allow inline comments
@@ -213,18 +222,6 @@ _src_etc_profile_d() {
 }
 _src_etc_profile_d
 unset -f pathmunge _src_etc_profile_d
-
-# Brew
-if [[ -o interactive ]] && [[ -d /home/linuxbrew/.linuxbrew ]]; then
-  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-  if type brew &>/dev/null; then
-    if [[ -w /home/linuxbrew/.linuxbrew ]]; then
-      if [[ ! -L "$(brew --prefix)/share/zsh/site-functions/_brew" ]]; then
-        brew completions link
-      fi
-    fi
-  fi
-fi
 
 # Starship
 if type "starship" > /dev/null; then
