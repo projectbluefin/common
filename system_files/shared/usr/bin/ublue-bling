@@ -43,13 +43,20 @@ BLING_MESSAGE_DISABLE="${BLING_MESSAGE_DISABLE:-Disable bling for ${shell}?}"
 
 if is-bling-installed "${shell}" ; then
     gum confirm "${BLING_MESSAGE_DISABLE}"
-    if ! sed -i "/### ${BLING_SCRIPT_SOURCE} source start/,/### ${BLING_SCRIPT_SOURCE} source end/d" "${TARGET_CONFIG_FILE}" ; then
-        sed -i "$(grep -n "source ${BLING_SCRIPT_SOURCE}" "${TARGET_CONFIG_FILE}" | grep -Eo '^[^:]+')"d "${TARGET_CONFIG_FILE}"
+    if grep -qF "### ${BLING_SCRIPT_SOURCE} source start" "${TARGET_CONFIG_FILE}"; then
+        sed -i "/### ${BLING_SCRIPT_SOURCE} source start/,/### ${BLING_SCRIPT_SOURCE} source end/d" "${TARGET_CONFIG_FILE}"
+    else
+        # Legacy install without sentinel markers: drop the bare source line(s)
+        legacy_tmp="$(mktemp)"
+        grep -vF "source ${BLING_CLI_DIRECTORY}/${BLING_SCRIPT_SOURCE}" "${TARGET_CONFIG_FILE}" > "${legacy_tmp}" || true
+        cat "${legacy_tmp}" > "${TARGET_CONFIG_FILE}"
+        rm -f "${legacy_tmp}"
     fi
     echo "Bling removed. Reopen your terminal so that the configurations may be removed"
 else
     gum confirm "${BLING_MESSAGE_ENABLE}" --affirmative="Bling me up!" --negative "No, I'm boring"
     echo "Adding bling to your $(basename "${TARGET_CONFIG_FILE}")"
+    mkdir -p "$(dirname "${TARGET_CONFIG_FILE}")"
     cat<<EOF >> "${TARGET_CONFIG_FILE}"
 ### ${BLING_SCRIPT_SOURCE} source start
 test -f ${BLING_CLI_DIRECTORY}/${BLING_SCRIPT_SOURCE} && source ${BLING_CLI_DIRECTORY}/${BLING_SCRIPT_SOURCE}
