@@ -493,7 +493,7 @@ MOCK
     _setup_issue_mocks
     _write_mock "journalctl" <<'MOCK'
 #!/bin/bash
-printf 'Dec 16 14:54:30 myhost-01 NM: link aa:bb:cc:dd:ee:ff addr fe80::1a2b:3c4d:5e6f:7a8b%eth0 and 2001:db8:0:0:0:0:0:1 and ::1 host MyHost-01 ip 10.0.0.2\n'
+printf '%s\n' 'Dec 16 14:54:30 myhost-01 NM: link aa:bb:cc:dd:ee:ff addr fe80::1a2b:3c4d:5e6f:7a8b%eth0 and 2001:db8:0:0:0:0:0:1 and ::1 host MyHost-01 ip 10.0.0.2'
 MOCK
     _extract_recipe "verify" "${WORKDIR}/verify.sh"
     printf '{"image-name":"dakota","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
