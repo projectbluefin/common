@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# Check every shared Brewfile against real Homebrew metadata. This syncs declared
+# Check every shared and OEM Brewfile against real Homebrew metadata. This syncs declared
 # taps but never installs formulae/casks. It is networked, not part of just check.
 
 main() (
     set -euo pipefail
-    if [[ $# -gt 1 ]]; then
-        echo "Usage: $0 [brewfile-directory]" >&2
-        exit 2
+    # Default roots: the shared Brewfiles and the per-vendor OEM Brewfiles that
+    # 20-oem-brew.sh installs. Explicit directory arguments replace the defaults.
+    roots=("$@")
+    if [[ ${#roots[@]} -eq 0 ]]; then
+        roots=(
+            system_files/shared/usr/share/ublue-os/homebrew
+            system_files/shared/usr/share/ublue-os/oem
+        )
     fi
-    root="${1:-system_files/shared/usr/share/ublue-os/homebrew}"
-    if [[ ! -d "${root}" ]]; then
-        printf 'Brewfile directory does not exist: %s\n' "${root}" >&2
-        exit 2
-    fi
+    for root in "${roots[@]}"; do
+        if [[ ! -d "${root}" ]]; then
+            printf 'Brewfile directory does not exist: %s\n' "${root}" >&2
+            exit 2
+        fi
+    done
     if ! command -v brew >/dev/null; then
         echo "Homebrew is required to validate Brewfiles." >&2
         exit 2
@@ -21,10 +27,10 @@ main() (
     workdir=$(mktemp -d)
     trap 'rm -rf -- "${workdir}"' EXIT
     # Materialize discovery so find/sort failures cannot become an empty success.
-    find "${root}" -type f -iname '*.Brewfile' -print0 | sort -z > "${workdir}/files"
+    find "${roots[@]}" -type f -iname '*.Brewfile' -print0 | sort -z > "${workdir}/files"
     mapfile -d '' -t brewfiles < "${workdir}/files"
     if [[ ${#brewfiles[@]} -eq 0 ]]; then
-        printf 'No Brewfiles found in %s\n' "${root}" >&2
+        printf 'No Brewfiles found in %s\n' "${roots[*]}" >&2
         exit 2
     fi
 

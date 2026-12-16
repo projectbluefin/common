@@ -180,9 +180,9 @@ teardown() {
     run bash "${SCRIPT}" "${FIXTURES}"
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"No Brewfiles found"* ]]
-    run bash "${SCRIPT}" one two
+    run bash "${SCRIPT}" "${FIXTURES}" "${WORKDIR}/missing"
     [ "${status}" -eq 2 ]
-    [[ "${output}" == *"Usage:"* ]]
+    [[ "${output}" == *"does not exist"* ]]
     [ ! -s "${CALLS}" ]
 }
 
@@ -300,4 +300,22 @@ teardown() {
     run bash "${SCRIPT}" "${ROOT}/system_files/shared/usr/share/ublue-os/homebrew"
     [ "${status}" -eq 0 ]
     [[ "${output}" != *"needs trusted: true"* ]]
+}
+
+@test "validator checks Brewfiles from every directory given" {
+    mkdir -p "${WORKDIR}/second"
+    echo 'cask "one"' > "${FIXTURES}/a.Brewfile"
+    echo 'cask "two"' > "${WORKDIR}/second/b.Brewfile"
+    run bash "${SCRIPT}" "${FIXTURES}" "${WORKDIR}/second"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"a.Brewfile:1: cask one"* ]]
+    [[ "${output}" == *"b.Brewfile:1: cask two"* ]]
+}
+
+@test "default run covers the shipped OEM Brewfiles" {
+    cd "${ROOT}"
+    run bash "${SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"oem/ASUS/packages.Brewfile"* ]]
+    [[ "${output}" == *"oem/Framework/packages.Brewfile"* ]]
 }
