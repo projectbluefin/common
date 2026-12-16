@@ -34,8 +34,8 @@ Do not maintain stale backlog lists or completed-audit statistics in skills.
 
 ## E2E coverage
 
-Common's workflows to inspect are `pr-e2e.yml` (composed image and common suite),
-`e2e.yml` (post-merge), and `promotion-candidate-e2e.yml` (promotion candidate).
+Common's workflows to inspect are `pr-e2e.yml` (composed image and common suite) and
+`e2e.yml` (post-merge).
 For image repositories, also inspect post-merge E2E, promotion smoke checks,
 and upgrade coverage, not just PR validators. Read current workflow triggers,
 required checks, and promotion configuration: advisory E2E is not a blocking

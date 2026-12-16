@@ -177,9 +177,6 @@ If you need the per-workflow purpose and ownership map, start with
 - SSH-mode: behave runs from the GHA runner over SSH into a QEMU VM — no full GNOME session needed, completes in ~15 min.
 - Validates dconf defaults, locked keys, `ujust`, setup scripts, desktop entries, and shell configuration as they land in the composed images.
 
-**Before downstream testing → stable promotions**:
-- `promotion-candidate-e2e.yml` runs `smoke,common` against `ghcr.io/projectbluefin/dakota:testing` on Tuesdays, giving `common` a repo-local signal on the exact candidate tags that feed promotion.
-
 ## Building Locally
 
 ```bash

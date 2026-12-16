@@ -60,18 +60,6 @@ The later stable-base recommendation was not implemented. The commit that
 introduced `:testing` switched image ownership; it did not settle which base
 the PR gate should use. A maintainer must choose before changing the workflow.
 
-## Promotion-candidate feedback loop
-
-**File:** `.github/workflows/promotion-candidate-e2e.yml`
-
-- Runs weekly on Tuesdays before the downstream Bluefin promotion workflows
-- Tests the exact candidate tags used for promotion from common's side:
-  - `ghcr.io/projectbluefin/dakota:testing`
-- Runs `smoke,common` to add a boot/basic-usage signal on top of the shared-layer checks
-- Uses the same local testsuite wrapper as PR/post-merge workflows, so the testsuite SHA stays aligned
-
-This is **not** a full installer gate. It is the smallest safe repo-local improvement common can make without editing downstream image repos or installer pipelines.
-
 ## Known CI caveats and quarantines
 
 - `brew-setup.service` is masked in CI, so Homebrew-installed CLI tools are not present unless explicitly provisioned during the job
