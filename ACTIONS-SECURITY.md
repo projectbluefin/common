@@ -202,7 +202,7 @@ To ensure new and existing repositories remain compliant with this baseline:
 | Issue / PR | Repository | Hardening Class | Description |
 |---|---|---|---|
 | [common#961](https://github.com/projectbluefin/common/pull/961) | `common` | Pillar 1: Permissions | Added `permissions: contents: read` to `unit-tests.yml`. |
-| [common#969](https://github.com/projectbluefin/common/pull/969) | `common` | Pillar 1: Permissions | Added top-level `permissions: {}` to `e2e.yml`, `pr-e2e.yml`, and `promotion-candidate-e2e.yml`. |
+| [common#969](https://github.com/projectbluefin/common/pull/969) | `common` | Pillar 1: Permissions | Added top-level `permissions: {}` to `e2e.yml` and `pr-e2e.yml`. |
 | [dakota-iso#189](https://github.com/projectbluefin/dakota-iso/pull/189) | `dakota-iso` | Pillar 2: SHA Pinning | Pinned `action-shellcheck` SHA and scoped permissions in `lint.yml` (replacing closed #125). |
 | [dakota-iso#169](https://github.com/projectbluefin/dakota-iso/pull/169) | `dakota-iso` | Pillar 1: Permissions | Added top-level `permissions: {}` in `test-luks-install.yml` and `test-plain-install.yml` (replacing closed #130). |
 | [actions#434](https://github.com/projectbluefin/actions/pull/434) | `actions` | Pillar 4: Checksums | Added SHA-256 verification and exact cache keys to `install-cosign`. |
