@@ -141,24 +141,18 @@ def bundle_index_text() -> str:
 
 
 def bundle_file_plan() -> dict[Path, Path]:
-    """Map resolved source files to their destination paths in bundle/skills/.
+    """Map resolved on-device skill source files to their destinations in bundle/skills/.
 
-    Each on-device skill's canonical file lands at ``skills/<id>.md``. Directory-
-    structured skills (``docs/skills/<id>/SKILL.md``) also ship any Markdown
-    files under their ``references/`` tree at ``skills/<id>/references/...``.
+    Each on-device skill's canonical file lands at ``skills/<id>.md``.
+    Supporting reference pages and other repo-only docs stay in the repository
+    and are linked via canonical GitHub blob URLs rather than copied into the
+    shipped image.
     """
     skills_dir = _bundle_skills_dir()
-    plan: dict[Path, Path] = {}
-    for path, skill_id in on_device_skills():
-        plan[path.resolve()] = skills_dir / f"{skill_id}.md"
-        if path.name == "SKILL.md":
-            refs_dir = path.parent / "references"
-            if refs_dir.is_dir():
-                for ref_path in sorted(refs_dir.rglob("*.md")):
-                    if ref_path.is_file():
-                        rel = ref_path.relative_to(path.parent)
-                        plan[ref_path.resolve()] = skills_dir / skill_id / rel
-    return plan
+    return {
+        path.resolve(): skills_dir / f"{skill_id}.md"
+        for path, skill_id in on_device_skills()
+    }
 
 
 def _split_link_target(raw_target: str) -> tuple[str, str, bool]:
@@ -302,12 +296,6 @@ def bundle_file_text(
     )
 
 
-def bundle_skill_text(path: Path, skill_id: str) -> str:
-    shipped_map = bundle_file_plan()
-    dest = _bundle_skills_dir() / f"{skill_id}.md"
-    return bundle_file_text(path, dest, shipped_map)
-
-
 def check_bundle_links() -> list[str]:
     """Return errors for any broken local Markdown link in the shipped bundle."""
     bundle_dir = _agent_bundle_dir()
@@ -357,9 +345,9 @@ def write_bundle() -> None:
         dest.write_text(content)
 
     # --write should be self-healing: a source skill that lost its
-    # `scope: on-device` flag or a removed reference file must not leave an
-    # orphan copy behind. Drop any file (and now-empty directories) no longer
-    # in the catalog.
+    # `scope: on-device` flag (or any stray file left under skills/) must not
+    # leave an orphan copy behind. Drop any file (and now-empty directories) no
+    # longer in the catalog.
     expected = {dest.resolve() for dest in rendered}
     for stale in sorted(
         skills_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True
@@ -375,11 +363,11 @@ def check_bundle() -> list[str]:
 
     ``index.json`` is regenerated from the skill front matter on every run, so
     a byte comparison fails if a skill is flagged ``on-device`` but missing
-    from the shipped catalog, or vice versa. Each shipped skill copy (and its
-    bundled ``references/`` files) is compared against its source (plus banner
-    and rewritten links) so an edited skill is caught until regenerated. Bundle
-    entry files are named by skill id so per-skill directories (whose canonical
-    file is ``SKILL.md``) never collide.
+    from the shipped catalog, or vice versa. Each shipped skill copy is
+    compared against its source (plus banner and rewritten links) so an edited
+    skill is caught until regenerated. Bundle entry files are named by skill id
+    so per-skill directories (whose canonical file is ``SKILL.md``) never
+    collide.
     """
     errors: list[str] = []
     catalog = build_on_device_catalog()

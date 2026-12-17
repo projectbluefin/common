@@ -16,7 +16,6 @@ arrows point from each bundle file to its source skill.
 | `repo-map.md` | This file | — |
 | `INDEX.md` | Lists whatever is in the drop-in `context.d/` directory | variant drop-ins |
 | `skills/<id>.md` | On-device copies of the bundled skills | `docs/skills/<id>.md` or `docs/skills/<id>/SKILL.md` |
-| `skills/<id>/references/*.md` | Bundled reference pages for directory-based skills | `docs/skills/<id>/references/*.md` |
 | `context.d/` | Empty drop-in for variant context (Utah adds `10-utah.md`) | variant repositories |
 
 ## On-device skills and their source

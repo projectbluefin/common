@@ -42,5 +42,6 @@ Declared sources must have valid YAML and `id`, `name`, `one_line_purpose`, and
 regenerate its shipped
 copies with `python3 scripts/generate_skill_index.py --write` and include the
 result under `system_files/shared/usr/share/ublue-os/agent/`. Do not edit the
-shipped copies directly. `--check` checks bundle freshness; it is not a general
-documentation validator. No bundle regeneration is needed for other skills.
+shipped copies directly. `--check` checks bundle freshness and fails on broken
+relative links in on-device skills; it is not a general documentation
+validator. No bundle regeneration is needed for other skills.
