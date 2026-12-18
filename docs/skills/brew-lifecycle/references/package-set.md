@@ -127,7 +127,9 @@ Bluefin-specific (in `system_files/bluefin/`):
 - `full-desktop.Brewfile` — GNOME Circle + community flatpaks
 
 These are validated by the `validate-brewfiles.yaml` CI workflow on every PR
-that touches `system_files/shared/usr/share/ublue-os/homebrew/**`.
+that touches `system_files/shared/usr/share/ublue-os/homebrew/**` or
+`system_files/shared/usr/share/ublue-os/oem/**`; the OEM
+`packages.Brewfile`s are validated too.
 
 ### ChairLift `brew_bundles_group`
 

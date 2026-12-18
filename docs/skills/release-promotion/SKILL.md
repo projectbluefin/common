@@ -51,8 +51,6 @@ A `common` release is safe when **all** of the following are true:
 
 If any criterion fails, **do not tag a release**. File or escalate the blocker issue and wait.
 
-> **Planned gate (common#513):** The monthly `release.yml` will be updated to run the promotion-candidate E2E as a required prerequisite job before creating the GitHub Release. Until that ships, the check above is manual.
-
 ---
 
 ## Monthly release cadence
