@@ -113,18 +113,48 @@ jobs:
 
       - name: Push composed test image
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: redhat-actions/push-to-registry@8574edeb4472e7345a0730cd12948183718000d3 # v3
+        shell: bash
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ github.token }}
-        with:
-          image: ${{ steps.build_compose.outputs.image }}
-          tags: ${{ steps.build_compose.outputs.tags }}
-          registry: ${{ env.IMAGE_REGISTRY }}
-          username: ${{ env.REGISTRY_USER }}
-          password: ${{ env.REGISTRY_PASSWORD }}
-          extra-args: |
-            --compression-format=zstd:chunked
+          IMAGE_REF: ${{ steps.build_compose.outputs.image }}
+          IMAGE_TAGS: ${{ steps.build_compose.outputs.tags }}
+        run: |
+          set -euo pipefail
+          # IMAGE_REGISTRY is ghcr.io/<owner>; podman login expects the registry host.
+          registry_host="${IMAGE_REGISTRY%%/*}"
+          auth_dir="$(mktemp -d)"
+          trap 'rm -rf "${auth_dir}"' EXIT
+          authfile="${auth_dir}/auth.json"
+
+          printf '%s\n' "${REGISTRY_PASSWORD}" | podman login \
+            --authfile "${authfile}" \
+            "${registry_host}" -u "${REGISTRY_USER}" --password-stdin
+
+          read -r -a tags <<< "${IMAGE_TAGS//$'\n'/ }"
+          if [[ ${#tags[@]} -eq 0 ]]; then
+            echo "no image tags to push" >&2
+            exit 1
+          fi
+
+          for tag in "${tags[@]}"; do
+            for attempt in 1 2 3; do
+              if podman push \
+                   --authfile "${authfile}" \
+                   --compression-format=zstd:chunked \
+                   "${IMAGE_REF}:${tag}" \
+                   "docker://${IMAGE_REGISTRY}/${IMAGE_REF}:${tag}"; then
+                break
+              fi
+              if [[ "${attempt}" -ge 3 ]]; then
+                echo "push of ${tag} failed after 3 attempts" >&2
+                exit 1
+              fi
+              delay=$((attempt * 15))
+              echo "push of ${tag} attempt ${attempt}/3 failed; retrying in ${delay}s..." >&2
+              sleep "${delay}"
+            done
+          done
 
   e2e:
     name: E2E — composed common suite
