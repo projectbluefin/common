@@ -49,6 +49,41 @@ assert_quiet() {
     [ "$output" = nested ]
 }
 
+@test "zshrc: creates the completion cache when it is missing" {
+    run_zsh -fc 'source "$1"' zsh "$CONFIG_DIR/zshrc"
+    assert_quiet
+    [ -s "$TEST_HOME/.cache/prezto/zcompdump" ]
+}
+
+@test "zshrc: links Homebrew completions before compinit" {
+    local prefix="$BATS_TEST_TMPDIR/linuxbrew"
+    local site_functions="$prefix/share/zsh/site-functions"
+    mkdir -p "$prefix/bin" "$site_functions"
+    cat > "$prefix/bin/brew" <<'EOF'
+#!/bin/sh
+case "$1" in
+  shellenv)
+    printf 'export PATH="%s/bin:$PATH"\n' "$FAKE_BREW_PREFIX"
+    printf 'fpath[1,0]="%s/share/zsh/site-functions"\n' "$FAKE_BREW_PREFIX"
+    ;;
+  --prefix)
+    printf '%s\n' "$FAKE_BREW_PREFIX"
+    ;;
+  completions)
+    mkdir -p "$FAKE_BREW_PREFIX/share/zsh/site-functions"
+    printf '#compdef brew\n_brew() { : }\n' > "$FAKE_BREW_PREFIX/share/zsh/site-functions/_brew"
+    ;;
+esac
+EOF
+    chmod +x "$prefix/bin/brew"
+    sed "s|/home/linuxbrew/.linuxbrew|$prefix|g" "$CONFIG_DIR/zshrc" > "$BATS_TEST_TMPDIR/zshrc"
+    run env -i HOME="$TEST_HOME" PATH="/usr/bin:/bin" LANG=C.UTF-8 TERM=dumb \
+        FAKE_BREW_PREFIX="$prefix" "$ZSH_BIN" -fic \
+        'fpath=(${fpath:#*site-functions*}); source "$1"; (( $+functions[_brew] ))' \
+        zsh "$BATS_TEST_TMPDIR/zshrc"
+    assert_quiet
+}
+
 @test "zlogin: a missing user script directory is silent" {
     run_zsh -fc 'source "$1"' zsh "$CONFIG_DIR/zlogin"
     assert_quiet
@@ -68,6 +103,24 @@ assert_quiet() {
     run_zsh -fc 'source "$1"' zsh "$CONFIG_DIR/zlogin"
     assert_quiet
     [ -s "$TEST_HOME/.zsh/a/b/config.zsh.zwc" ]
+}
+
+@test "zlogin: compiles the completion cache used by zshrc" {
+    mkdir -p "$TEST_HOME/.cache/prezto"
+    printf ': zcompdump\n' > "$TEST_HOME/.cache/prezto/zcompdump"
+    run_zsh -fc 'source "$1"' zsh "$CONFIG_DIR/zlogin"
+    assert_quiet
+    [ -s "$TEST_HOME/.cache/prezto/zcompdump.zwc" ]
+}
+
+@test "zlogin: compiles the completion cache under XDG_CACHE_HOME" {
+    local xdg_cache="$BATS_TEST_TMPDIR/xdg-cache"
+    mkdir -p "$xdg_cache/prezto"
+    printf ': zcompdump\n' > "$xdg_cache/prezto/zcompdump"
+    run env -i HOME="$TEST_HOME" XDG_CACHE_HOME="$xdg_cache" PATH="/usr/bin:/bin" \
+        LANG=C.UTF-8 TERM=dumb "$ZSH_BIN" -fc 'source "$1"' zsh "$CONFIG_DIR/zlogin"
+    assert_quiet
+    [ -s "$xdg_cache/prezto/zcompdump.zwc" ]
 }
 
 @test "zshenv: user bin precedes local bin and user dot-bin comes last" {
