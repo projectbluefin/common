@@ -81,6 +81,14 @@ teardown() {
     grep -qF "### bling.fish source start" "${HOME}/.config/fish/config.fish"
 }
 
+@test "ublue-bling: fish install works when ~/.config/fish does not exist" {
+    export SHELL="/bin/fish"
+    [ ! -d "${HOME}/.config/fish" ]
+    run bash "${BLING_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -qF "### bling.fish source start" "${HOME}/.config/fish/config.fish"
+}
+
 # ---------------------------------------------------------------------------
 # Uninstall (idempotency)
 # ---------------------------------------------------------------------------
@@ -104,6 +112,17 @@ teardown() {
     bash "${BLING_SCRIPT}"   # reinstall
     block_count="$(grep -cF "### bling.sh source start" "${HOME}/.bashrc" || echo 0)"
     [ "${block_count}" -eq 1 ]
+}
+
+@test "ublue-bling: uninstall removes legacy source line without sentinels" {
+    export SHELL="/bin/bash"
+    printf 'keep-me\ntest -f %s/bling.sh && source %s/bling.sh\nalso-keep\n' \
+        "${BLING_CLI_DIRECTORY}" "${BLING_CLI_DIRECTORY}" > "${HOME}/.bashrc"
+    run bash "${BLING_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    ! grep -qF "bling.sh" "${HOME}/.bashrc"
+    grep -qx "keep-me" "${HOME}/.bashrc"
+    grep -qx "also-keep" "${HOME}/.bashrc"
 }
 
 # ---------------------------------------------------------------------------
