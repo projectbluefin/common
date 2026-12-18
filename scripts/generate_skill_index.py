@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import urllib.parse
 from pathlib import Path
 
 import yaml
@@ -22,9 +24,16 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILLS_DIR = REPO_ROOT / "docs" / "skills"
 SCHEMA_VERSION = "1.0"
+REPO_BLOB_BASE_URL = "https://github.com/projectbluefin/common/blob/main"
 
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n", re.S)
 _SCOPE_KEY_RE = re.compile(r"^(?:scope|\"scope\"|'scope')\s*:", re.M)
+_FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+_INLINE_TOKEN_RE = re.compile(
+    r"(?P<code>(`+)(?:(?!\2).)*?\2)"
+    r"|(?P<bang>!?)\[(?P<label>(?:[^\[\]`]|`[^`]*`)+)\]\((?P<target>[^)\n]+)\)"
+)
+_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 # On-device agent bundle shipped read-only into every image. Derived images
 # (Utah, ...) add variant context here via the context.d/ drop-in. The path is
@@ -131,20 +140,189 @@ def bundle_index_text() -> str:
     return json.dumps(build_on_device_catalog(), indent=2, sort_keys=False) + "\n"
 
 
-def bundle_skill_text(path: Path, skill_id: str) -> str:
-    src = path.relative_to(REPO_ROOT).as_posix()
-    text = path.read_text()
+def bundle_file_plan() -> dict[Path, Path]:
+    """Map resolved on-device skill source files to their destinations in bundle/skills/.
+
+    Each on-device skill's canonical file lands at ``skills/<id>.md``.
+    Supporting reference pages and other repo-only docs stay in the repository
+    and are linked via canonical GitHub blob URLs rather than copied into the
+    shipped image.
+    """
+    skills_dir = _bundle_skills_dir()
+    return {
+        path.resolve(): skills_dir / f"{skill_id}.md"
+        for path, skill_id in on_device_skills()
+    }
+
+
+def _split_link_target(raw_target: str) -> tuple[str, str, bool]:
+    stripped = raw_target.strip()
+    if stripped.startswith("<") and ">" in stripped:
+        end = stripped.index(">")
+        return stripped[1:end], stripped[end + 1 :], True
+    parts = stripped.split(None, 1)
+    url = parts[0] if parts else ""
+    suffix = f" {parts[1]}" if len(parts) > 1 else ""
+    return url, suffix, False
+
+
+def _is_external_or_anchor(url: str) -> bool:
+    return (
+        not url
+        or url.startswith("#")
+        or url.startswith("//")
+        or bool(_SCHEME_RE.match(url))
+    )
+
+
+def _iter_markdown_links(text: str) -> list[str]:
+    """Return raw link targets outside fenced code blocks and inline code."""
+    targets: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    for line in text.splitlines():
+        fence_match = _FENCE_RE.match(line)
+        if fence_char is None:
+            if fence_match:
+                marker = fence_match.group(1)
+                fence_char = marker[0]
+                fence_len = len(marker)
+            else:
+                for match in _INLINE_TOKEN_RE.finditer(line):
+                    if match.group("code") is None:
+                        targets.append(match.group("target"))
+        else:
+            if (
+                fence_match
+                and fence_match.group(1)[0] == fence_char
+                and len(fence_match.group(1)) >= fence_len
+                and line[fence_match.end() :].strip() == ""
+            ):
+                fence_char = None
+                fence_len = 0
+    return targets
+
+
+def _rewrite_markdown_links(
+    text: str,
+    src_path: Path,
+    dest_path: Path,
+    shipped_map: dict[Path, Path],
+) -> str:
+    """Rewrite relative Markdown links for a bundled file.
+
+    Links pointing to another file shipped in the on-device bundle are rewritten
+    to their bundle-relative path. Links pointing to repo-only files (outside
+    the on-device bundle) are rewritten to canonical GitHub blob URLs so no
+    broken relative links ship in the image. Links inside fenced code blocks or
+    inline code spans are left untouched.
+    """
+    repo_root = REPO_ROOT.resolve()
+    src_rel = src_path.resolve().relative_to(repo_root).as_posix()
+    out: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+
+    def _replace(match: re.Match[str]) -> str:
+        if match.group("code") is not None:
+            return match.group(0)
+        raw_target = match.group("target")
+        url, suffix, wrapped = _split_link_target(raw_target)
+        if _is_external_or_anchor(url):
+            return match.group(0)
+        path_part, sep, fragment = url.partition("#")
+        frag = f"#{fragment}" if sep else ""
+        unquoted = urllib.parse.unquote(path_part)
+        if unquoted.startswith("/"):
+            raise ValueError(
+                f"{src_rel}: absolute local link '{raw_target}' is not valid in a skill"
+            )
+        resolved = (src_path.parent / unquoted).resolve()
+        if resolved in shipped_map:
+            rel = os.path.relpath(
+                shipped_map[resolved].resolve(), dest_path.parent.resolve()
+            )
+            new_url = rel.replace("\\", "/") + frag
+        elif resolved.is_relative_to(repo_root) and resolved.exists():
+            repo_rel = resolved.relative_to(repo_root).as_posix()
+            new_url = f"{REPO_BLOB_BASE_URL}/{repo_rel}{frag}"
+        else:
+            raise ValueError(f"{src_rel}: broken relative link '{raw_target}'")
+        formatted = f"<{new_url}>{suffix}" if wrapped else f"{new_url}{suffix}"
+        return f"{match.group('bang')}[{match.group('label')}]({formatted})"
+
+    for line in text.splitlines(keepends=True):
+        fence_match = _FENCE_RE.match(line)
+        if fence_char is None:
+            if fence_match:
+                marker = fence_match.group(1)
+                fence_char = marker[0]
+                fence_len = len(marker)
+                out.append(line)
+            else:
+                out.append(_INLINE_TOKEN_RE.sub(_replace, line))
+        else:
+            if (
+                fence_match
+                and fence_match.group(1)[0] == fence_char
+                and len(fence_match.group(1)) >= fence_len
+                and line[fence_match.end() :].strip() == ""
+            ):
+                fence_char = None
+                fence_len = 0
+            out.append(line)
+    return "".join(out)
+
+
+def bundle_file_text(
+    src_path: Path, dest_path: Path, shipped_map: dict[Path, Path]
+) -> str:
+    src = src_path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    text = src_path.read_text()
     match = FRONTMATTER_RE.match(text)
     if match is None:
-        return ON_DEVICE_BANNER.format(src=src) + text
+        body = _rewrite_markdown_links(text, src_path, dest_path, shipped_map)
+        return ON_DEVICE_BANNER.format(src=src) + body
     # Ship the YAML front matter as the first bytes so every skill loader that
     # expects front matter at the top of the copied file still parses it.
+    body = _rewrite_markdown_links(
+        text[match.end() :], src_path, dest_path, shipped_map
+    )
     return (
         text[: match.end()]
         + "\n"
         + ON_DEVICE_BANNER.format(src=src)
-        + text[match.end():]
+        + body
     )
+
+
+def check_bundle_links() -> list[str]:
+    """Return errors for any broken local Markdown link in the shipped bundle."""
+    bundle_dir = _agent_bundle_dir()
+    if not bundle_dir.exists():
+        return []
+    bundle_root = bundle_dir.resolve()
+    repo_root = REPO_ROOT.resolve()
+    errors: list[str] = []
+    for md_file in sorted(bundle_dir.rglob("*.md")):
+        for raw_target in _iter_markdown_links(md_file.read_text()):
+            url, _, _ = _split_link_target(raw_target)
+            if _is_external_or_anchor(url):
+                continue
+            path_part, _, _ = url.partition("#")
+            unquoted = urllib.parse.unquote(path_part)
+            rel_file = md_file.resolve().relative_to(repo_root).as_posix()
+            if unquoted.startswith("/"):
+                errors.append(
+                    f"error: broken local link in {rel_file}: {raw_target}"
+                )
+                continue
+            resolved = (md_file.parent / unquoted).resolve()
+            if not resolved.is_relative_to(bundle_root) or not resolved.is_file():
+                errors.append(
+                    f"error: broken local link in {rel_file}: {raw_target}"
+                )
+    return errors
 
 
 def write_bundle() -> None:
@@ -152,21 +330,32 @@ def write_bundle() -> None:
     catalog = build_on_device_catalog()
     if not catalog["skills"] and not _bundle_skills_dir().exists() and not _bundle_index_path().exists():
         return
+    shipped_map = bundle_file_plan()
+    rendered = {
+        dest: bundle_file_text(src, dest, shipped_map)
+        for src, dest in shipped_map.items()
+    }
+    index_text = bundle_index_text()
+
     skills_dir = _bundle_skills_dir()
     skills_dir.mkdir(parents=True, exist_ok=True)
-    index_path = _bundle_index_path()
-    index_path.write_text(bundle_index_text())
-    for path, skill_id in on_device_skills():
-        (skills_dir / f"{skill_id}.md").write_text(
-            bundle_skill_text(path, skill_id)
-        )
+    _bundle_index_path().write_text(index_text)
+    for dest, content in rendered.items():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content)
+
     # --write should be self-healing: a source skill that lost its
-    # `scope: on-device` flag must not leave an orphan copy behind. Drop any
-    # copy that is no longer in the catalog.
-    expected = {f"{sid}.md" for _, sid in on_device_skills()}
-    for stale in skills_dir.iterdir():
-        if stale.is_file() and stale.name not in expected:
+    # `scope: on-device` flag (or any stray file left under skills/) must not
+    # leave an orphan copy behind. Drop any file (and now-empty directories) no
+    # longer in the catalog.
+    expected = {dest.resolve() for dest in rendered}
+    for stale in sorted(
+        skills_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True
+    ):
+        if stale.is_file() and stale.resolve() not in expected:
             stale.unlink()
+        elif stale.is_dir() and not any(stale.iterdir()):
+            stale.rmdir()
 
 
 def check_bundle() -> list[str]:
@@ -175,9 +364,10 @@ def check_bundle() -> list[str]:
     ``index.json`` is regenerated from the skill front matter on every run, so
     a byte comparison fails if a skill is flagged ``on-device`` but missing
     from the shipped catalog, or vice versa. Each shipped skill copy is
-    compared against its source (plus banner) so an edited skill is caught
-    until regenerated. Bundle files are named by skill id so per-skill
-    directories (whose canonical file is ``SKILL.md``) never collide.
+    compared against its source (plus banner and rewritten links) so an edited
+    skill is caught until regenerated. Bundle entry files are named by skill id
+    so per-skill directories (whose canonical file is ``SKILL.md``) never
+    collide.
     """
     errors: list[str] = []
     catalog = build_on_device_catalog()
@@ -192,24 +382,33 @@ def check_bundle() -> list[str]:
             "Run `python3 scripts/generate_skill_index.py --write`."
         )
 
-    expected_files = {f"{e['id']}.md" for e in catalog["skills"]}
-    for path, skill_id in on_device_skills():
-        bundle_file = _bundle_skills_dir() / f"{skill_id}.md"
-        expected = bundle_skill_text(path, skill_id)
-        if not bundle_file.exists() or bundle_file.read_text() != expected:
+    repo_root = REPO_ROOT.resolve()
+    shipped_map = bundle_file_plan()
+    expected_files: set[Path] = set()
+    for src, dest in shipped_map.items():
+        expected_files.add(dest.resolve())
+        expected = bundle_file_text(src, dest, shipped_map)
+        if not dest.exists() or dest.read_text() != expected:
             errors.append(
-                f"error: bundle skill {bundle_file.relative_to(REPO_ROOT)} is stale "
-                f"(source {path.relative_to(REPO_ROOT)} changed). "
+                f"error: bundle skill {dest.resolve().relative_to(repo_root)} is stale "
+                f"(source {src.resolve().relative_to(repo_root)} changed). "
                 f"Run `python3 scripts/generate_skill_index.py --write`."
             )
 
-    if _bundle_skills_dir().exists():
-        present = {p.name for p in _bundle_skills_dir().iterdir() if p.is_file()}
-        extra = present - expected_files
+    skills_dir = _bundle_skills_dir()
+    if skills_dir.exists():
+        skills_root = skills_dir.resolve()
+        present = {p.resolve() for p in skills_dir.rglob("*") if p.is_file()}
+        extra = sorted(
+            p.relative_to(skills_root).as_posix()
+            for p in present - expected_files
+        )
         if extra:
             errors.append(
-                f"error: bundle/skills/ has files not in the on-device catalog: {sorted(extra)}"
+                f"error: bundle/skills/ has files not in the on-device catalog: {extra}"
             )
+
+    errors.extend(check_bundle_links())
     return errors
 
 

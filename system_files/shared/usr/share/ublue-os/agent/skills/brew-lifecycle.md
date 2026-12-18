@@ -54,7 +54,7 @@ pattern, and the rules for what can and cannot move to brew.
 ## When NOT to Use
 
 - Installing system-level packages (udev rules, kernel modules, daemons, firmware): those stay on the image as RPMs regardless
-- `rpm-ostree install` is never the answer — see [placement-rules.md](references/placement-rules.md)
+- `rpm-ostree install` is never the answer — see [placement-rules.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/placement-rules.md)
 - Adding user-installed (opt-in) packages: those go in the opt-in Brewfiles (`cli.Brewfile`, `cncf.Brewfile`, etc.), not `preinstall.d/`
 
 ---
@@ -205,12 +205,12 @@ tap "projectbluefin/tap", trusted: true
 cask "projectbluefin/tap/chairlift"
 ```
 Without `trusted: true` the tap is blocked and the formula is silently
-unavailable. See [placement-rules.md](references/placement-rules.md#homebrew-60-tap-trust-required-as-of-2026-06-11).
+unavailable. See [placement-rules.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/placement-rules.md#homebrew-60-tap-trust-required-as-of-2026-06-11).
 
 ### Brewfile placement rule
 
 Any package that installs on ALL variants must live in `system_files/shared/preinstall.d/`,
-not `system_files/bluefin/preinstall.d/`. See [package-set.md](references/package-set.md#brewfile-scope-shared-vs-bluefin-for-all-variant-packages).
+not `system_files/bluefin/preinstall.d/`. See [package-set.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/package-set.md#brewfile-scope-shared-vs-bluefin-for-all-variant-packages).
 
 ### NSL opt-in bundle
 
@@ -271,6 +271,6 @@ After any change to `preinstall.d/` or `brew-preinstall`:
 
 | File | Contents |
 |---|---|
-| [package-set.md](references/package-set.md) | Current 11-package default set, ChairLift and bluefin-report managed casks, what belongs in preinstall.d, fzf/ujust bootstrap, opt-in Brewfiles, ChairLift brew bundles, shared/ vs bluefin/ placement rule |
-| [service-mechanics.md](references/service-mechanics.md) | How brew-preinstall.service works, state file format, login flow, ChairLift config ownership, long-time user removal scenario, Report a Problem integration, merging order, path convention |
-| [placement-rules.md](references/placement-rules.md) | No rpm-ostree rule, what can move to brew, Homebrew 6.0 tap trust details, Starship shell initialization |
+| [package-set.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/package-set.md) | Current 11-package default set, ChairLift and bluefin-report managed casks, what belongs in preinstall.d, fzf/ujust bootstrap, opt-in Brewfiles, ChairLift brew bundles, shared/ vs bluefin/ placement rule |
+| [service-mechanics.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/service-mechanics.md) | How brew-preinstall.service works, state file format, login flow, ChairLift config ownership, long-time user removal scenario, Report a Problem integration, merging order, path convention |
+| [placement-rules.md](https://github.com/projectbluefin/common/blob/main/docs/skills/brew-lifecycle/references/placement-rules.md) | No rpm-ostree rule, what can move to brew, Homebrew 6.0 tap trust details, Starship shell initialization |

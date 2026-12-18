@@ -89,7 +89,7 @@ IMAGE_REGISTRY="ghcr.io/${IMAGE_VENDOR}"
 
 ## Wallpaper source and live repairs
 
-The Containerfile pulls wallpaper artwork from `ghcr.io/projectbluefin/bluefin-wallpapers-gnome` as a **build-time COPY source**. The wallpaper package is built directly by `projectbluefin/artwork`. See [`containerfile/SKILL.md`](containerfile/SKILL.md) for details.
+The Containerfile pulls wallpaper artwork from `ghcr.io/projectbluefin/bluefin-wallpapers-gnome` as a **build-time COPY source**. The wallpaper package is built directly by `projectbluefin/artwork`. See [`containerfile/SKILL.md`](https://github.com/projectbluefin/common/blob/main/docs/skills/containerfile/SKILL.md) for details.
 
 For desktop wallpaper repairs, use source images and XML metadata from
 [`projectbluefin/artwork`](https://github.com/projectbluefin/artwork).

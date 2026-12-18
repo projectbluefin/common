@@ -17,7 +17,6 @@ skill and act within the read-only limits described in `AGENTS.md`.
 |---|---|
 | Work with bootc image build, update, rollback, or the Containerfile | [`skills/bootc.md`](skills/bootc.md) |
 | Manage OS-managed Homebrew packages and RPM vs brew placement | [`skills/brew-lifecycle.md`](skills/brew-lifecycle.md) |
-| Configure Bluefin Developer Mode | [`skills/devmode.md`](skills/devmode.md) |
 | Look up projectbluefin image registry paths and tags | [`skills/image-registry.md`](skills/image-registry.md) |
 | Understand what an image calls itself and who owns that | [`skills/image-identity.md`](skills/image-identity.md) |
 | Edit Bazaar config, curated content, or app blocklists | [`skills/bazaar.md`](skills/bazaar.md) |
