@@ -94,7 +94,12 @@ bazaar-preview $source=invocation_directory():
     sudo install -m0644 "${BAZAAR_DIR}/bazaar.yaml" /etc/bazaar/bazaar.yaml
     sudo install -m0644 "${BAZAAR_DIR}/curated.yaml" /etc/bazaar/curated.yaml
     sudo install -m0644 "${BAZAAR_DIR}/blocklist.yaml" /etc/bazaar/blocklist.yaml
+    if [[ -f "${BAZAAR_DIR}/hooks.py" ]]; then
+        sudo install -m0755 "${BAZAAR_DIR}/hooks.py" /etc/bazaar/hooks.py
+    fi
+    flatpak kill io.github.kolunmi.Bazaar 2>/dev/null || true
     systemctl --user restart bazaar.service || systemctl --user start bazaar.service || true
+    sleep 0.5
     if command -v setsid >/dev/null 2>&1; then
         setsid -f flatpak run io.github.kolunmi.Bazaar >/dev/null 2>&1
     else
