@@ -1,0 +1,21 @@
+{
+  "repository": "projectbluefin/common",
+  "display_name": "Common",
+  "mode": "verify-after-ship",
+  "comment_marker": "<!-- common-issue-lifecycle:v1 -->",
+  "delivery": {
+    "type": "release"
+  },
+  "bug_fields": ["what happened?", "ujust report gist url"],
+  "main_ci_workflows": [".github/workflows/validate.yml"],
+  "stages": {
+    "awaiting-release": {
+      "color": "fbca04",
+      "description": "The accepted fix is merged; delivery to the affected installation is pending."
+    },
+    "needs-verification": {
+      "color": "c2e0c6",
+      "description": "Verified delivery evidence is recorded; the reporter should test the fix."
+    }
+  }
+}

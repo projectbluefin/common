@@ -33,3 +33,15 @@ body:
       placeholder: "related issues, upstream references, or files you think are affected"
     validations:
       required: false
+
+  - type: dropdown
+    id: automation_preference
+    attributes:
+      label: "Automation preference"
+      description: "Choose \"Human interaction only\" if you do not want automated tools or agents working on this report."
+      options:
+        - "Human interaction only"
+        - "Machine analysis is welcome"
+        - "No preference"
+    validations:
+      required: true
