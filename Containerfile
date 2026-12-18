@@ -20,7 +20,7 @@ RUN apk add curl
 # archive against its checksums.txt entry, so a bump changes CHAIRLIFT_RELEASE only.
 ARG CHAIRLIFT_RELEASE=v26.12.9
 ARG TARGETARCH
-COPY --from=ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 /ko-app/cosign /usr/local/bin/cosign
+COPY --from=ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d /ko-app/cosign /usr/local/bin/cosign
 RUN set -eu; \
     case "${TARGETARCH}" in \
       amd64|arm64) ;; \
