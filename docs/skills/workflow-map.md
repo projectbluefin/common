@@ -33,7 +33,7 @@ triggers, runner versions, permissions, and dependency pins.
 | [pr-e2e.yml](../../.github/workflows/pr-e2e.yml) | Compose the candidate layer into a downstream test image before merge; reusable via `workflow_call` |
 | [e2e.yml](../../.github/workflows/e2e.yml) | Advisory post-merge common suite on merged commit composed onto `dakota:testing` via `pr-e2e.yml`; failure reporting |
 | [run-testsuite.yml](../../.github/workflows/run-testsuite.yml) | Shared testsuite entrypoint and pin |
-| [release.yml](../../.github/workflows/release.yml) | Scheduled/manual versioned layer releases |
+| [release.yml](../../.github/workflows/release.yml) | Scheduled/manual weekly versioned layer releases |
 | [scorecard.yml](../../.github/workflows/scorecard.yml) | OpenSSF security reporting |
 | [prow.yml](../../.github/workflows/prow.yml) | Issue/PR commands and merge-queue routing; see [labels](label-workflow.md) |
 | [bazaar-featured-refresh.yml](../../.github/workflows/bazaar-featured-refresh.yml) | Refresh the featured-app row by PR, without auto-merge |
