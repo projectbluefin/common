@@ -63,8 +63,9 @@ _assert_tap_then_trust() {
 @test "no shipped system file passes --trust to brew tap" {
     # docs/skills/brew-lifecycle.md intentionally shows the broken form in a
     # diff block as the "don't do this" side, so only system_files is scanned.
+    # grep exits 1 for "no match"; 2 (error) must fail this test.
     run grep -rn -- "tap --trust" "${REPO_ROOT}/system_files"
-    [ "$status" -ne 0 ]
+    [ "$status" -eq 1 ]
 }
 
 @test "bazaar hooks.py spawn_brew issues tap and trust as separate commands" {
