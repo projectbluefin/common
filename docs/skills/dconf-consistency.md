@@ -79,6 +79,15 @@ remove or assert an exact path. Preserve externally referenced names or migrate
 those consumers together. For example, Utah's `Containerfile` removes
 `/etc/dconf/db/distro.d/05-bluefin-searchlight-extension`.
 
+## App folders need desktop file IDs
+
+`01-bluefin-folders` defines the GNOME app-grid folders. GNOME matches the
+`apps` and `excluded-apps` lists against desktop file IDs, so every entry must
+carry the `.desktop` suffix: `'org.gnome.Firmware.desktop'`, not the bare
+Flatpak app ID `'org.gnome.Firmware'`. A bare ID matches nothing and the app is
+left out of the folder without an error. `tests/test_app_folders.py` enforces
+this.
+
 ## Custom keybindings and relocatable schemas
 
 Custom GNOME media-keys keybindings are relocatable schemas. Because they cannot be defined directly as standard schemas in gschema override files, their configuration is split across two locations:
