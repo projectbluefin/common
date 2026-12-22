@@ -64,10 +64,12 @@ exec "${args[@]}"
 MOCK
 
     # flatpak info fails when MOCK_BAZAAR_MISSING=1 (Bazaar not installed).
+    # flatpak kill fails when MOCK_KILL_FAILS=1 (Bazaar was not running).
     _write_mock "flatpak" <<'MOCK'
 #!/bin/bash
 echo "flatpak $*" >> "${COMMAND_LOG}"
 [ "$1" = "info" ] && [ "${MOCK_BAZAAR_MISSING:-0}" = "1" ] && exit 1
+[ "$1" = "kill" ] && [ "${MOCK_KILL_FAILS:-0}" = "1" ] && exit 1
 exit 0
 MOCK
 
@@ -169,6 +171,41 @@ run_preview() {
     [ "$status" -eq 0 ]
     grep -qx "systemctl --user restart bazaar.service" "${COMMAND_LOG}"
     grep -qx "systemctl --user start bazaar.service" "${COMMAND_LOG}"
+}
+
+@test "bazaar-preview: hooks.py is installed executable when the checkout has it" {
+    run_preview "${CHECKOUT}"
+    [ "$status" -eq 0 ]
+    cmp "${CHECKOUT}/system_files/bluefin/etc/bazaar/hooks.py" "${FAKE_ROOT}/etc/bazaar/hooks.py"
+    [ "$(stat -c %a "${FAKE_ROOT}/etc/bazaar/hooks.py")" = "755" ]
+}
+
+@test "bazaar-preview: a checkout without hooks.py still succeeds and installs no hooks" {
+    rm "${CHECKOUT}/system_files/bluefin/etc/bazaar/hooks.py"
+    run_preview "${CHECKOUT}"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Bazaar preview updated and launched in background."* ]]
+    [ ! -e "${FAKE_ROOT}/etc/bazaar/hooks.py" ]
+    run ! grep -q "hooks.py" "${COMMAND_LOG}"
+}
+
+@test "bazaar-preview: a running Bazaar is killed before bazaar.service restarts" {
+    run_preview "${CHECKOUT}"
+    [ "$status" -eq 0 ]
+    local kill_line restart_line
+    kill_line="$(grep -nx "flatpak kill io.github.kolunmi.Bazaar" "${COMMAND_LOG}" | cut -d: -f1)"
+    restart_line="$(grep -nx "systemctl --user restart bazaar.service" "${COMMAND_LOG}" | cut -d: -f1)"
+    [ -n "${kill_line}" ]
+    [ -n "${restart_line}" ]
+    [ "${kill_line}" -lt "${restart_line}" ]
+}
+
+@test "bazaar-preview: kill failing because Bazaar is not running does not abort" {
+    MOCK_KILL_FAILS=1 run_preview "${CHECKOUT}"
+    [ "$status" -eq 0 ]
+    grep -qx "flatpak kill io.github.kolunmi.Bazaar" "${COMMAND_LOG}"
+    grep -qx "systemctl --user restart bazaar.service" "${COMMAND_LOG}"
+    grep -qx "setsid -f flatpak run io.github.kolunmi.Bazaar" "${COMMAND_LOG}"
 }
 
 @test "bazaar-preview: just passes the checkout path argument to the recipe" {
