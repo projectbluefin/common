@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Check every shared and OEM Brewfile against real Homebrew metadata. This syncs declared
-# taps but never installs formulae/casks. It is networked, not part of just check.
+# Check every shared, Bluefin and OEM Brewfile. brew/cask entries are checked against real
+# Homebrew metadata (this syncs declared taps but never installs formulae/casks) and
+# flatpak entries must be well-formed app IDs that exist on Flathub. It is networked,
+# not part of just check. Set FLATHUB_CURL to override the curl used for Flathub lookups.
 
 main() (
     set -euo pipefail
-    # Default roots: the shared Brewfiles and the per-vendor OEM Brewfiles that
-    # 20-oem-brew.sh installs. Explicit directory arguments replace the defaults.
+    # Default roots: the shared and Bluefin Brewfiles and the per-vendor OEM
+    # Brewfiles that 20-oem-brew.sh installs. Explicit directory arguments replace the defaults.
     roots=("$@")
     if [[ ${#roots[@]} -eq 0 ]]; then
         roots=(
             system_files/shared/usr/share/ublue-os/homebrew
+            system_files/bluefin/usr/share/ublue-os/homebrew
             system_files/shared/usr/share/ublue-os/oem
         )
     fi
@@ -105,6 +108,12 @@ main() (
     trusted_literal=',[[:space:]]*trusted:[[:space:]]*(true|false)[[:space:]]*(,|$)'
     trusted_true=',[[:space:]]*trusted:[[:space:]]*true[[:space:]]*(,|$)'
     qualified='^([^/]+)/([^/]+)/[^/]+$'
+    # Flatpak declarations: a quoted literal app ID, optionally a trailing comment.
+    flatpak_double='^[[:space:]]*flatpak[[:space:]]+"([^#{}"\]+)"[[:space:]]*(#.*)?$'
+    flatpak_single="^[[:space:]]*flatpak[[:space:]]+'([^#{}'\\]+)'[[:space:]]*(#.*)?\$"
+    flatpak_declaration='^[[:space:]]*flatpak([^[:alnum:]_]|$)'
+    flatpak_id='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}$'
+    flathub_curl="${FLATHUB_CURL:-curl}"
     checked=0
     failed=0
     for brewfile in "${brewfiles[@]}"; do
@@ -157,6 +166,25 @@ main() (
                     printf 'Command: brew info --%s -- %q\n' "${type}" "${name}" >&2
                     sed 's/^/  /' "${workdir}/output" >&2
                 fi
+            elif [[ "${line}" =~ ${flatpak_double} || "${line}" =~ ${flatpak_single} ]]; then
+                app_id="${BASH_REMATCH[1]}"
+                checked=$((checked + 1))
+                if [[ ! "${app_id}" =~ ${flatpak_id} || "${app_id##*.}" == *-* || ${#app_id} -gt 255 ]]; then
+                    failed=$((failed + 1))
+                    printf 'FAIL: %s:%s: malformed flatpak app ID: %s\n' "${brewfile}" "${line_number}" "${app_id}" >&2
+                    continue
+                fi
+                if "${flathub_curl}" -fsS --retry 3 -o /dev/null "https://flathub.org/api/v2/appstream/${app_id}" > "${workdir}/output" 2>&1; then
+                    printf 'PASS: %s:%s: flatpak %s\n' "${brewfile}" "${line_number}" "${app_id}"
+                else
+                    rc=$?
+                    failed=$((failed + 1))
+                    printf 'FAIL: %s:%s: flatpak %s not found on Flathub (exit %s)\n' "${brewfile}" "${line_number}" "${app_id}" "${rc}" >&2
+                    sed 's/^/  /' "${workdir}/output" >&2
+                fi
+            elif [[ "${line}" =~ ${flatpak_declaration} ]]; then
+                failed=$((failed + 1))
+                printf 'FAIL: %s:%s: expected a quoted literal flatpak app ID: %s\n' "${brewfile}" "${line_number}" "${line}" >&2
             elif [[ "${line}" =~ ${declaration} ]]; then
                 failed=$((failed + 1))
                 printf 'FAIL: %s:%s: expected a quoted literal brew/cask name: %s\n' "${brewfile}" "${line_number}" "${line}" >&2

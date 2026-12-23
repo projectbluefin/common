@@ -41,6 +41,16 @@ case "$1" in
 esac
 MOCK
     chmod +x "${WORKDIR}/bin/brew"
+    # Fake curl for Flathub lookups: the URL is the last argument.
+    cat > "${WORKDIR}/bin/curl" <<'MOCK'
+#!/bin/bash
+printf '%s\n' "${@: -1}" >> "${WORKDIR}/curl_calls"
+case " ${MOCK_FLATPAK_FAILURES:-} " in
+    *" ${@: -1} "*) echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22 ;;
+esac
+MOCK
+    chmod +x "${WORKDIR}/bin/curl"
+    export WORKDIR
     export PATH="${WORKDIR}/bin:${PATH}"
 }
 
@@ -146,8 +156,8 @@ teardown() {
     grep -qFx 'info|--cask|good' "${CALLS}"
 }
 
-@test "validator checks final declaration without newline and ignores comments and flatpaks" {
-    printf '# cask "ignored"\nflatpak "org.example.App"\nbrew "ripgrep"' > "${FIXTURES}/test.Brewfile"
+@test "validator checks final declaration without newline and ignores comments" {
+    printf '# cask "ignored"\nbrew "ripgrep"' > "${FIXTURES}/test.Brewfile"
     run bash "${SCRIPT}" "${FIXTURES}"
     [ "${status}" -eq 0 ]
     [ "$(wc -l < "${CALLS}")" -eq 1 ]
@@ -318,4 +328,63 @@ teardown() {
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"oem/ASUS/packages.Brewfile"* ]]
     [[ "${output}" == *"oem/Framework/packages.Brewfile"* ]]
+}
+
+@test "valid flatpak IDs are looked up on Flathub and pass" {
+    printf 'flatpak "org.example.App"\nflatpak '"'"'com.example.Other_App'"'"' # note\n' > "${FIXTURES}/test.Brewfile"
+    run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"test.Brewfile:1: flatpak org.example.App"* ]]
+    [[ "${output}" == *"2 package checks, 0 failures"* ]]
+    grep -qFx 'https://flathub.org/api/v2/appstream/org.example.App' "${WORKDIR}/curl_calls"
+}
+
+@test "an unknown flatpak ID fails with file and line" {
+    printf 'flatpak "org.example.Good"\nflatpak "org.example.Missing"\n' > "${FIXTURES}/test.Brewfile"
+    MOCK_FLATPAK_FAILURES='https://flathub.org/api/v2/appstream/org.example.Missing' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"test.Brewfile:2: flatpak org.example.Missing not found on Flathub"* ]]
+    [[ "${output}" == *"2 package checks, 1 failures"* ]]
+}
+
+@test "malformed flatpak IDs fail without a Flathub lookup" {
+    local id
+    for id in 'nodots' 'two.parts' '1org.example.App' 'org.example.My-App' 'org..App' 'org.exa mple.App'; do
+        rm -f "${WORKDIR}/curl_calls"
+        printf 'flatpak "%s"\n' "${id}" > "${FIXTURES}/test.Brewfile"
+        run bash "${SCRIPT}" "${FIXTURES}"
+        [ "${status}" -eq 1 ]
+        [[ "${output}" == *"test.Brewfile:1: malformed flatpak app ID: ${id}"* ]]
+        [ ! -e "${WORKDIR}/curl_calls" ]
+    done
+}
+
+# Ruby fixtures must stay literal in the shell.
+# shellcheck disable=SC2016
+@test "non-literal flatpak lines fail closed" {
+    local fixture
+    local -a cases=(
+        'flatpak app_id'
+        'flatpak "org.example.#{x}"'
+        'flatpak "org.example.App" if system("id")'
+        'flatpak("org.example.App")'
+        'flatpak "org.example.App", remote: "evil"'
+    )
+    for fixture in "${cases[@]}"; do
+        rm -f "${WORKDIR}/curl_calls"
+        printf '%s\n' "${fixture}" > "${FIXTURES}/test.Brewfile"
+        run bash "${SCRIPT}" "${FIXTURES}"
+        [ "${status}" -eq 1 ]
+        [[ "${output}" == *"test.Brewfile:1: expected a quoted literal flatpak app ID: ${fixture}"* ]]
+        [ ! -e "${WORKDIR}/curl_calls" ]
+    done
+}
+
+@test "default run covers the shipped Bluefin Brewfiles and their flatpaks" {
+    cd "${ROOT}"
+    run bash "${SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"bluefin/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile"* ]]
+    [[ "${output}" == *"bluefin/usr/share/ublue-os/homebrew/full-desktop.Brewfile"* ]]
+    [[ "${output}" == *": flatpak "* ]]
 }

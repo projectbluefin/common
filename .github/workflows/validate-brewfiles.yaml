@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "system_files/shared/usr/share/ublue-os/homebrew/**"
+      - "system_files/bluefin/usr/share/ublue-os/homebrew/**"
       - "system_files/shared/usr/share/ublue-os/oem/**"
       - "scripts/validate-brewfiles.sh"
       - "tests/test_validate_brewfiles.bats"
