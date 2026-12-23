@@ -112,6 +112,7 @@ main() (
     flatpak_double='^[[:space:]]*flatpak[[:space:]]+"([^#{}"\]+)"[[:space:]]*(#.*)?$'
     flatpak_single="^[[:space:]]*flatpak[[:space:]]+'([^#{}'\\]+)'[[:space:]]*(#.*)?\$"
     flatpak_declaration='^[[:space:]]*flatpak([^[:alnum:]_]|$)'
+    # Flatpak's rule: only the last segment may contain '-' (e.g. org.gnome.font-viewer).
     flatpak_id='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}$'
     flathub_curl="${FLATHUB_CURL:-curl}"
     checked=0
@@ -169,7 +170,7 @@ main() (
             elif [[ "${line}" =~ ${flatpak_double} || "${line}" =~ ${flatpak_single} ]]; then
                 app_id="${BASH_REMATCH[1]}"
                 checked=$((checked + 1))
-                if [[ ! "${app_id}" =~ ${flatpak_id} || "${app_id##*.}" == *-* || ${#app_id} -gt 255 ]]; then
+                if [[ ! "${app_id}" =~ ${flatpak_id} || "${app_id%.*}" == *-* || ${#app_id} -gt 255 ]]; then
                     failed=$((failed + 1))
                     printf 'FAIL: %s:%s: malformed flatpak app ID: %s\n' "${brewfile}" "${line_number}" "${app_id}" >&2
                     continue

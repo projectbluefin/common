@@ -331,11 +331,12 @@ teardown() {
 }
 
 @test "valid flatpak IDs are looked up on Flathub and pass" {
-    printf 'flatpak "org.example.App"\nflatpak '"'"'com.example.Other_App'"'"' # note\n' > "${FIXTURES}/test.Brewfile"
+    printf 'flatpak "org.example.App"\nflatpak '"'"'com.example.Other_App'"'"' # note\nflatpak "org.gnome.font-viewer"\n' > "${FIXTURES}/test.Brewfile"
     run bash "${SCRIPT}" "${FIXTURES}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"test.Brewfile:1: flatpak org.example.App"* ]]
-    [[ "${output}" == *"2 package checks, 0 failures"* ]]
+    [[ "${output}" == *"test.Brewfile:3: flatpak org.gnome.font-viewer"* ]]
+    [[ "${output}" == *"3 package checks, 0 failures"* ]]
     grep -qFx 'https://flathub.org/api/v2/appstream/org.example.App' "${WORKDIR}/curl_calls"
 }
 
@@ -349,7 +350,7 @@ teardown() {
 
 @test "malformed flatpak IDs fail without a Flathub lookup" {
     local id
-    for id in 'nodots' 'two.parts' '1org.example.App' 'org.example.My-App' 'org..App' 'org.exa mple.App'; do
+    for id in 'nodots' 'two.parts' '1org.example.App' 'org.my-example.App' 'org..App' 'org.exa mple.App'; do
         rm -f "${WORKDIR}/curl_calls"
         printf 'flatpak "%s"\n' "${id}" > "${FIXTURES}/test.Brewfile"
         run bash "${SCRIPT}" "${FIXTURES}"
