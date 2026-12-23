@@ -124,7 +124,7 @@ brew install --cask projectbluefin/tap/bluefin-wallpapers-extra
 ```
 
 Bluefin-specific (in `system_files/bluefin/`):
-- `full-desktop.Brewfile` — GNOME Circle + community flatpaks
+- `full-desktop.Brewfile` — Curated modern open-source workstation suite (Flathub + FlatPark)
 
 These are validated by the `validate-brewfiles.yaml` CI workflow on every PR
 that touches `system_files/shared/usr/share/ublue-os/homebrew/**` or

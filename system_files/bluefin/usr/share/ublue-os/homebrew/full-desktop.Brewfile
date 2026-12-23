@@ -1,60 +1,47 @@
 # full-desktop.Brewfile
-# Comprehensive collection of GNOME Circle and community flatpak applications
+# Curated open-source workstation suite for Bluefin
 #
-# This Brewfile contains a curated list of high-quality flatpak applications
-# that provide a full desktop experience on Bluefin. Install with:
+# This Brewfile installs a modern, strictly open-source (FLOSS) workstation
+# application suite from Flathub and FlatPark. Install with:
 #   brew bundle --file=/usr/share/ublue-os/homebrew/full-desktop.Brewfile
 #
-# These applications are all available from Flathub and include GNOME Circle
-# apps and other well-maintained community applications.
+# Preinstalled base apps (Firefox, Deja Dup, Pinta, core GNOME apps, etc.)
+# live in /usr/share/flatpak/preinstall.d/ and are intentionally not duplicated here.
 
-flatpak "app.drey.Biblioteca"
-flatpak "app.drey.Dialect"
-flatpak "app.drey.EarTag"
-flatpak "app.drey.Elastic"
-flatpak "app.fotema.Fotema"
-flatpak "com.belmoussaoui.Authenticator"
-flatpak "com.belmoussaoui.Decoder"
-flatpak "com.github.finefindus.eyedropper"
+# Office & Documents
+flatpak "ai.storyteller.wordcraft", remote: "flatpark"
+flatpak "ai.storyteller.gridcraft", remote: "flatpark"
+flatpak "ai.storyteller.deckcraft", remote: "flatpark"
+flatpak "ai.storyteller.pdfcraft", remote: "flatpark"
+
+# Creative: Photo, Vector, Design & 3D
+flatpak "ai.storyteller.photocraft", remote: "flatpark"
+flatpak "ai.storyteller.lightcraft", remote: "flatpark"
+flatpak "ai.storyteller.vectorcraft", remote: "flatpark"
+flatpak "ai.storyteller.figcraft", remote: "flatpark"
+flatpak "ai.storyteller.designcraft", remote: "flatpark"
+flatpak "io.github.bherbruck.SolidCraft", remote: "flatpark"
+flatpak "org.blender.Blender"
+
+# Video, Audio & Production
+flatpak "ai.storyteller.filmcraft", remote: "flatpark"
+flatpak "ai.storyteller.effectcraft", remote: "flatpark"
+flatpak "ai.storyteller.soundcraft", remote: "flatpark"
+flatpak "com.etiennelescot.openscreen", remote: "flatpark"
+flatpak "com.obsproject.Studio"
+flatpak "com.github.wwmm.easyeffects"
+
+# Knowledge, Notes & Communication
+flatpak "io.github.billsecond.mailcraft", remote: "flatpark"
+flatpak "pro.affine.AFFiNE", remote: "flatpark"
 flatpak "com.github.flxzt.rnote"
-flatpak "com.github.hugolabe.Wike"
-flatpak "com.github.huluti.Curtail"
-flatpak "com.github.johnfactotum.Foliate"
-flatpak "com.github.maoschanz.drawing"
-flatpak "com.github.neithern.g4music"
-flatpak "com.rafaelmardojai.Blanket"
-flatpak "de.haeckerfelix.AudioSharing"
-flatpak "de.haeckerfelix.Fragments"
-flatpak "dev.bragefuglseth.Fretboard"
-flatpak "dev.geopjr.Calligraphy"
-flatpak "dev.geopjr.Collision"
-flatpak "dev.geopjr.Tuba"
-flatpak "eu.fortysixandtwo.chessclock"
-flatpak "im.dino.Dino"
-flatpak "info.febvre.Komikku"
-flatpak "io.github.diegoivan.pdf_metadata_editor"
-flatpak "io.github.mrvladus.List"
-flatpak "io.github.seadve.Mousai"
-flatpak "io.gitlab.adhami3310.Converter"
-flatpak "io.gitlab.news_flash.NewsFlash"
-flatpak "it.mijorus.smile"
-flatpak "org.freedesktop.Bustle"
-flatpak "org.freedesktop.Piper"
-flatpak "org.gaphor.Gaphor"
-flatpak "org.gnome.design.Emblem"
-flatpak "org.gnome.design.IconLibrary"
-flatpak "org.gnome.gitlab.cheywood.Buffer"
-flatpak "org.gnome.gitlab.cheywood.Pulp"
-flatpak "com.ranfdev.Notify"
 flatpak "org.gnome.gitlab.somas.Apostrophe"
-flatpak "org.gnome.gitlab.YaLTeR.Identity"
-flatpak "dev.Cogitri.Health"
-flatpak "org.gnome.Podcasts"
-flatpak "org.gnome.Solanum"
-flatpak "org.gnome.World.Citations"
-flatpak "org.gnome.World.Iotas"
-flatpak "org.gnome.World.PikaBackup"
+flatpak "com.github.johnfactotum.Foliate"
+flatpak "io.github.alainm23.planify"
+
+# Workstation Utilities, AI & Security
+flatpak "com.filee.app", remote: "flatpark"
+flatpak "com.pais.handy", remote: "flatpark"
+flatpak "org.localsend.localsend_app"
+flatpak "io.ente.auth"
 flatpak "org.nickvision.tubeconverter"
-flatpak "re.sonny.Commit"
-flatpak "re.sonny.Eloquent"
-flatpak "re.sonny.Tangram"
