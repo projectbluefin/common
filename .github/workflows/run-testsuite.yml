@@ -24,7 +24,7 @@ permissions: {}
 
 jobs:
   e2e:
-    uses: projectbluefin/testsuite/.github/workflows/e2e.yml@326e1217a5b514dedbaccf4d26ffae3bd3d89140 # v1
+    uses: projectbluefin/testsuite/.github/workflows/e2e.yml@6ae7699139cbe9d4554fc9d5639038cf2b6894a3 # v1
     permissions:
       contents: read
       packages: write
