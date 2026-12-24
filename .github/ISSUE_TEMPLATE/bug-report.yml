@@ -35,3 +35,15 @@ body:
       placeholder: "Works fine on the Intel NUC in the same setup. Appears on both 6.14 and 6.15 kernels."
     validations:
       required: false
+
+  - type: dropdown
+    id: automation_preference
+    attributes:
+      label: "Automation preference"
+      description: "Choose \"Human interaction only\" if you do not want automated tools or agents working on this report."
+      options:
+        - "Human interaction only"
+        - "Machine analysis is welcome"
+        - "No preference"
+    validations:
+      required: true

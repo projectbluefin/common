@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: "Common issue lifecycle"
+    url: https://github.com/projectbluefin/common/blob/main/docs/issue-verification.md
+    about: "Delivery evidence and reporter verification after a fix merges."

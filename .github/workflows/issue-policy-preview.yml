@@ -1,0 +1,34 @@
+name: Common issue policy preview
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/issue-policy.json'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/issue-lifecycle.yml'
+      - '.github/workflows/issue-policy-preview.yml'
+  workflow_dispatch:
+    inputs:
+      caller-ref:
+        description: Reviewed caller data commit; empty uses event revision
+        type: string
+        default: ''
+      issue:
+        description: Optional issue or PR number
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  preview:
+    if: github.repository == 'projectbluefin/common'
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: projectbluefin/actions/.github/workflows/reusable-issue-policy-preview.yml@295e92afb77a6a2ba91bc2b0d6d7858962adaefc # v1
+    with:
+      caller-ref: ${{ inputs['caller-ref'] || github.event.pull_request.head.sha || github.sha }}
+      issue: ${{ inputs.issue || '' }}

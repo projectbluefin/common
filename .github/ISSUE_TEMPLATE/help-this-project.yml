@@ -53,3 +53,15 @@ body:
       value: |
         ---
         Hive will route this to the right agent based on the flow type above. The agent files its report as a comment on this issue.
+
+  - type: dropdown
+    id: automation_preference
+    attributes:
+      label: "Automation preference"
+      description: "Choose \"Human interaction only\" if you do not want automated tools or agents working on this report."
+      options:
+        - "Human interaction only"
+        - "Machine analysis is welcome"
+        - "No preference"
+    validations:
+      required: true
