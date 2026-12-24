@@ -46,7 +46,15 @@ MOCK
 #!/bin/bash
 printf '%s\n' "${@: -1}" >> "${WORKDIR}/curl_calls"
 case " ${MOCK_FLATPAK_FAILURES:-} " in
-    *" ${@: -1} "*) echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22 ;;
+    *" ${@: -1} "*)
+        code="${MOCK_FLATPAK_EXIT:-22}"
+        if [[ "${code}" -eq 22 ]]; then
+            echo 'curl: (22) The requested URL returned error: 404' >&2
+        else
+            echo "curl: (${code}) mocked transport error" >&2
+        fi
+        exit "${code}"
+        ;;
 esac
 # The FlatPark index is written to the -o path.
 if [[ "${@: -1}" == */search-index.json ]]; then
@@ -413,6 +421,29 @@ mock_shipped_flatpark_index() {
     MOCK_FLATPAK_FAILURES='https://flatpark.org/search-index.json' run bash "${SCRIPT}" "${FIXTURES}"
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"could not fetch the FlatPark index for org.example.App"* ]]
+}
+
+@test "an app denied by the FlatPark filter fails" {
+    printf 'deny app/org.example.Denied/*\n' > "${WORKDIR}/flatpark.filter"
+    printf 'flatpak "org.example.Denied", remote: "flatpark"\n' > "${FIXTURES}/test.Brewfile"
+    FLATPARK_FILTER="${WORKDIR}/flatpark.filter" MOCK_FLATPARK_INDEX='[{"id":"org.example.Denied"}]' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"test.Brewfile:1: flatpak org.example.Denied is denied by FlatPark filter"* ]]
+}
+
+@test "an unreadable FlatPark filter fails closed" {
+    printf 'flatpak "org.example.App", remote: "flatpark"\n' > "${FIXTURES}/test.Brewfile"
+    FLATPARK_FILTER="${WORKDIR}/missing.filter" MOCK_FLATPARK_INDEX='[{"id":"org.example.App"}]' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"test.Brewfile:1: could not read FlatPark filter ${WORKDIR}/missing.filter for org.example.App"* ]]
+}
+
+@test "a non-HTTP Flathub curl error reports a lookup failure, not missing app" {
+    printf 'flatpak "org.example.Unreachable"\n' > "${FIXTURES}/test.Brewfile"
+    MOCK_FLATPAK_FAILURES='https://flathub.org/api/v2/appstream/org.example.Unreachable' MOCK_FLATPAK_EXIT=6 run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"test.Brewfile:1: Flathub lookup failed for org.example.Unreachable (exit 6)"* ]]
+    [[ "${output}" != *"not found on Flathub"* ]]
 }
 
 @test "default run covers the shipped Bluefin Brewfiles and their flatpaks" {

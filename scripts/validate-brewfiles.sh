@@ -2,8 +2,10 @@
 # Check every shared, Bluefin and OEM Brewfile. brew/cask entries are checked against real
 # Homebrew metadata (this syncs declared taps but never installs formulae/casks) and
 # flatpak entries must be well-formed app IDs that exist on Flathub, or in FlatPark's
-# index when declared with remote: "flatpark". It is networked, not part of just check.
-# Set FLATHUB_CURL to override the curl used for both lookups.
+# index and not denied by flatpark.filter when declared with remote: "flatpark". It is
+# networked, not part of just check.
+# Set FLATHUB_CURL to override the curl used for both lookups, and FLATPARK_FILTER to
+# override the FlatPark ref filter path.
 
 main() (
     set -euo pipefail
@@ -118,6 +120,8 @@ main() (
     # Flatpak's rule: only the last segment may contain '-' (e.g. org.gnome.font-viewer).
     flatpak_id='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}$'
     flathub_curl="${FLATHUB_CURL:-curl}"
+    script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+    flatpark_filter="${FLATPARK_FILTER:-${script_dir}/../system_files/shared/usr/share/flatpak/flatpark.filter}"
     checked=0
     failed=0
     for brewfile in "${brewfiles[@]}"; do
@@ -186,18 +190,28 @@ main() (
                         failed=$((failed + 1))
                         printf 'FAIL: %s:%s: could not fetch the FlatPark index for %s\n' "${brewfile}" "${line_number}" "${app_id}" >&2
                         sed 's/^/  /' "${workdir}/output" >&2
-                    elif jq -e --arg id "${app_id}" 'any(.[]; .id == $id)' "${workdir}/flatpark.json" > "${workdir}/output" 2>&1; then
-                        printf 'PASS: %s:%s: flatpak %s (FlatPark)\n' "${brewfile}" "${line_number}" "${app_id}"
-                    else
+                    elif ! jq -e --arg id "${app_id}" 'any(.[]; .id == $id)' "${workdir}/flatpark.json" > "${workdir}/output" 2>&1; then
                         failed=$((failed + 1))
                         printf 'FAIL: %s:%s: flatpak %s not found on FlatPark\n' "${brewfile}" "${line_number}" "${app_id}" >&2
+                    elif [[ ! -r "${flatpark_filter}" ]]; then
+                        failed=$((failed + 1))
+                        printf 'FAIL: %s:%s: could not read FlatPark filter %s for %s\n' "${brewfile}" "${line_number}" "${flatpark_filter}" "${app_id}" >&2
+                    elif grep -qxF "deny app/${app_id}/*" "${flatpark_filter}"; then
+                        failed=$((failed + 1))
+                        printf 'FAIL: %s:%s: flatpak %s is denied by FlatPark filter\n' "${brewfile}" "${line_number}" "${app_id}" >&2
+                    else
+                        printf 'PASS: %s:%s: flatpak %s (FlatPark)\n' "${brewfile}" "${line_number}" "${app_id}"
                     fi
                 elif "${flathub_curl}" -fsS --retry 3 -o /dev/null "https://flathub.org/api/v2/appstream/${app_id}" > "${workdir}/output" 2>&1; then
                     printf 'PASS: %s:%s: flatpak %s\n' "${brewfile}" "${line_number}" "${app_id}"
                 else
                     rc=$?
                     failed=$((failed + 1))
-                    printf 'FAIL: %s:%s: flatpak %s not found on Flathub (exit %s)\n' "${brewfile}" "${line_number}" "${app_id}" "${rc}" >&2
+                    if [[ "${rc}" -eq 22 ]]; then
+                        printf 'FAIL: %s:%s: flatpak %s not found on Flathub (exit %s)\n' "${brewfile}" "${line_number}" "${app_id}" "${rc}" >&2
+                    else
+                        printf 'FAIL: %s:%s: Flathub lookup failed for %s (exit %s)\n' "${brewfile}" "${line_number}" "${app_id}" "${rc}" >&2
+                    fi
                     sed 's/^/  /' "${workdir}/output" >&2
                 fi
             elif [[ "${line}" =~ ${flatpak_declaration} ]]; then
