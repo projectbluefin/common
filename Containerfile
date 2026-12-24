@@ -112,7 +112,8 @@ RUN set -eu; \
     while read -r checksum file; do \
       install -Dpm0644 "$file" "/out/shared/usr/lib/udev/rules.d/71-$file"; \
     done < checksums.txt; \
-    curl -fsSLo /out/shared/usr/lib/udev/rules.d/70-u2f.rules https://raw.githubusercontent.com/Yubico/libfido2/b974e7cf2ee7392134cc12c08b76a068cf250dd8/udev/70-u2f.rules; \
+    curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 2 \
+      --output /out/shared/usr/lib/udev/rules.d/70-u2f.rules "https://raw.githubusercontent.com/Yubico/libfido2/b974e7cf2ee7392134cc12c08b76a068cf250dd8/udev/70-u2f.rules"; \
     echo "eb5ab4db095e5bbc841b023ad3281a22f6d86fefccfaae06fc3f0e1db6cf8152  /out/shared/usr/lib/udev/rules.d/70-u2f.rules" | sha256sum -c
 
 COPY --from=uwelcome-build /uwelcome /out/shared/usr/bin/uwelcome
