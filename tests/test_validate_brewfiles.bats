@@ -41,13 +41,18 @@ case "$1" in
 esac
 MOCK
     chmod +x "${WORKDIR}/bin/brew"
-    # Fake curl for Flathub lookups: the URL is the last argument.
+    # Fake curl for Flathub and FlatPark lookups: the URL is the last argument.
     cat > "${WORKDIR}/bin/curl" <<'MOCK'
 #!/bin/bash
 printf '%s\n' "${@: -1}" >> "${WORKDIR}/curl_calls"
 case " ${MOCK_FLATPAK_FAILURES:-} " in
     *" ${@: -1} "*) echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22 ;;
 esac
+# The FlatPark index is written to the -o path.
+if [[ "${@: -1}" == */search-index.json ]]; then
+    while [[ "$1" != -o ]]; do shift; done
+    printf '%s' "${MOCK_FLATPARK_INDEX:-[]}" > "$2"
+fi
 MOCK
     chmod +x "${WORKDIR}/bin/curl"
     export WORKDIR
@@ -56,6 +61,12 @@ MOCK
 
 teardown() {
     rm -rf "${WORKDIR}"
+}
+
+# The default roots include shipped Brewfiles: list their FlatPark apps in the fake index.
+mock_shipped_flatpark_index() {
+    MOCK_FLATPARK_INDEX="$(grep -rhE '^flatpak .*flatpark' "${ROOT}/system_files" | cut -d'"' -f2 | jq -Rnc '[inputs | {id: .}]')"
+    export MOCK_FLATPARK_INDEX
 }
 
 @test "validator checks formulas and casks recursively with source lines" {
@@ -324,6 +335,7 @@ teardown() {
 
 @test "default run covers the shipped OEM Brewfiles" {
     cd "${ROOT}"
+    mock_shipped_flatpark_index
     run bash "${SCRIPT}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"oem/ASUS/packages.Brewfile"* ]]
@@ -381,8 +393,31 @@ teardown() {
     done
 }
 
+@test "FlatPark entries are checked against the FlatPark index, fetched once" {
+    printf 'flatpak "org.example.One", remote: "flatpark"\nflatpak '"'"'org.example.Two'"'"', remote: '"'"'flatpark'"'"' # note\n' > "${FIXTURES}/test.Brewfile"
+    MOCK_FLATPARK_INDEX='[{"id":"org.example.One"},{"id":"org.example.Two"}]' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"2 package checks, 0 failures"* ]]
+    [ "$(cat "${WORKDIR}/curl_calls")" = "https://flatpark.org/search-index.json" ]
+}
+
+@test "an app missing from the FlatPark index fails" {
+    printf 'flatpak "org.example.Missing", remote: "flatpark"\n' > "${FIXTURES}/test.Brewfile"
+    MOCK_FLATPARK_INDEX='[{"id":"org.example.Other"}]' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"test.Brewfile:1: flatpak org.example.Missing not found on FlatPark"* ]]
+}
+
+@test "an unreachable FlatPark index fails closed" {
+    printf 'flatpak "org.example.App", remote: "flatpark"\n' > "${FIXTURES}/test.Brewfile"
+    MOCK_FLATPAK_FAILURES='https://flatpark.org/search-index.json' run bash "${SCRIPT}" "${FIXTURES}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"could not fetch the FlatPark index for org.example.App"* ]]
+}
+
 @test "default run covers the shipped Bluefin Brewfiles and their flatpaks" {
     cd "${ROOT}"
+    mock_shipped_flatpark_index
     run bash "${SCRIPT}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"bluefin/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile"* ]]

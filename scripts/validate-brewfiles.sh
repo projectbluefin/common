@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Check every shared, Bluefin and OEM Brewfile. brew/cask entries are checked against real
 # Homebrew metadata (this syncs declared taps but never installs formulae/casks) and
-# flatpak entries must be well-formed app IDs that exist on Flathub. It is networked,
-# not part of just check. Set FLATHUB_CURL to override the curl used for Flathub lookups.
+# flatpak entries must be well-formed app IDs that exist on Flathub, or in FlatPark's
+# index when declared with remote: "flatpark". It is networked, not part of just check.
+# Set FLATHUB_CURL to override the curl used for both lookups.
 
 main() (
     set -euo pipefail
@@ -108,9 +109,11 @@ main() (
     trusted_literal=',[[:space:]]*trusted:[[:space:]]*(true|false)[[:space:]]*(,|$)'
     trusted_true=',[[:space:]]*trusted:[[:space:]]*true[[:space:]]*(,|$)'
     qualified='^([^/]+)/([^/]+)/[^/]+$'
-    # Flatpak declarations: a quoted literal app ID, optionally a trailing comment.
-    flatpak_double='^[[:space:]]*flatpak[[:space:]]+"([^#{}"\]+)"[[:space:]]*(#.*)?$'
-    flatpak_single="^[[:space:]]*flatpak[[:space:]]+'([^#{}'\\]+)'[[:space:]]*(#.*)?\$"
+    # Flatpak declarations: a quoted literal app ID, optionally the literal FlatPark
+    # remote (the only non-default remote the image ships) and a trailing comment.
+    flatpark_remote="([[:space:]]*,[[:space:]]*remote:[[:space:]]*(\"flatpark\"|'flatpark'))?"
+    flatpak_double='^[[:space:]]*flatpak[[:space:]]+"([^#{}"\]+)"'"${flatpark_remote}"'[[:space:]]*(#.*)?$'
+    flatpak_single="^[[:space:]]*flatpak[[:space:]]+'([^#{}'\\]+)'${flatpark_remote}[[:space:]]*(#.*)?\$"
     flatpak_declaration='^[[:space:]]*flatpak([^[:alnum:]_]|$)'
     # Flatpak's rule: only the last segment may contain '-' (e.g. org.gnome.font-viewer).
     flatpak_id='^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}$'
@@ -169,13 +172,27 @@ main() (
                 fi
             elif [[ "${line}" =~ ${flatpak_double} || "${line}" =~ ${flatpak_single} ]]; then
                 app_id="${BASH_REMATCH[1]}"
+                remote="${BASH_REMATCH[3]}"
                 checked=$((checked + 1))
                 if [[ ! "${app_id}" =~ ${flatpak_id} || "${app_id%.*}" == *-* || ${#app_id} -gt 255 ]]; then
                     failed=$((failed + 1))
                     printf 'FAIL: %s:%s: malformed flatpak app ID: %s\n' "${brewfile}" "${line_number}" "${app_id}" >&2
                     continue
                 fi
-                if "${flathub_curl}" -fsS --retry 3 -o /dev/null "https://flathub.org/api/v2/appstream/${app_id}" > "${workdir}/output" 2>&1; then
+                if [[ -n "${remote}" ]]; then
+                    # FlatPark has no per-app endpoint: fetch its index once.
+                    if [[ ! -s "${workdir}/flatpark.json" ]] \
+                        && ! "${flathub_curl}" -fsS --retry 3 -o "${workdir}/flatpark.json" https://flatpark.org/search-index.json > "${workdir}/output" 2>&1; then
+                        failed=$((failed + 1))
+                        printf 'FAIL: %s:%s: could not fetch the FlatPark index for %s\n' "${brewfile}" "${line_number}" "${app_id}" >&2
+                        sed 's/^/  /' "${workdir}/output" >&2
+                    elif jq -e --arg id "${app_id}" 'any(.[]; .id == $id)' "${workdir}/flatpark.json" > "${workdir}/output" 2>&1; then
+                        printf 'PASS: %s:%s: flatpak %s (FlatPark)\n' "${brewfile}" "${line_number}" "${app_id}"
+                    else
+                        failed=$((failed + 1))
+                        printf 'FAIL: %s:%s: flatpak %s not found on FlatPark\n' "${brewfile}" "${line_number}" "${app_id}" >&2
+                    fi
+                elif "${flathub_curl}" -fsS --retry 3 -o /dev/null "https://flathub.org/api/v2/appstream/${app_id}" > "${workdir}/output" 2>&1; then
                     printf 'PASS: %s:%s: flatpak %s\n' "${brewfile}" "${line_number}" "${app_id}"
                 else
                     rc=$?
