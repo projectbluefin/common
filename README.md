@@ -148,7 +148,7 @@ The Homebrew bundle files live under `system_files/bluefin/usr/share/ublue-os/ho
 (cross-variant CLI, tools, fonts, and developer environments):
 
 - **`system-flatpaks.Brewfile`** - Deprecated; retained only for downstream images during the migration to Flatpak preinstalls.
-- **`full-desktop.Brewfile`** - GNOME Circle and community Flatpaks for full desktop.
+- **`full-desktop.Brewfile`** - Curated open-source workstation suite (Flathub + FlatPark).
 - **`fonts.Brewfile`** / **`fonts-dev.Brewfile`** - System and monospace developer fonts.
 - **`cli.Brewfile`** - Common command-line utilities.
 - **`ai-tools.Brewfile`** - Local AI and machine learning tools.

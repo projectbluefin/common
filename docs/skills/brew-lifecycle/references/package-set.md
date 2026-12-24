@@ -124,7 +124,7 @@ brew install --cask projectbluefin/tap/bluefin-wallpapers-extra
 ```
 
 Bluefin-specific (in `system_files/bluefin/`):
-- `full-desktop.Brewfile` — GNOME Circle + community flatpaks
+- `full-desktop.Brewfile` — Curated modern open-source workstation suite (Flathub + FlatPark)
 
 These are validated by the `validate-brewfiles.yaml` CI workflow on every PR
 that touches `system_files/shared/usr/share/ublue-os/homebrew/**` or
@@ -157,31 +157,62 @@ are what pin these app ids.
 
 ### Auditing Flatpak entries for maintenance
 
-`full-desktop.Brewfile` is a curated recommendation list, so prune entries that
-Flathub or upstream no longer maintains:
+`full-desktop.Brewfile` is a curated recommendation list spanning Flathub
+(`flatpak "<app-id>"`) and FlatPark (`flatpak "<app-id>", remote: "flatpark"`).
+`brew bundle` installs Flatpaks with `flatpak install -y --system <remote> <app-id>`,
+using Bluefin's system-wide `flatpark` remote shipped at
+`system_files/shared/usr/share/flatpak/remotes.d/flatpark.flatpakrepo`.
+Prune entries that their store or upstream no longer maintains:
 
-1. **Flathub state**: fetch
+1. **Flathub entries (`flatpak "<app-id>"`)**: fetch
    `https://flathub.org/api/v2/appstream/<app-id>`. HTTP 404 means the app is
    delisted; `is_eol: true` means Flathub flags it as end-of-life. Cross-check
    `https://flathub.org/api/v2/eol/message`, a JSON map of app ID to Flathub's
    official EOL reason (the same source `refresh-featured-apps.py` uses).
-   Any EOL flag or EOL message is grounds to remove the line.
-2. **Packaging repo and renames**: `gh api repos/flathub/<app-id>` exposes
-   `archived` and the latest packaging pushes. An archived repo or a 404 often
-   means the app was renamed or delisted. Search Flathub (`org:flathub`) for the
-   current ID before deleting: `com.clarahobbs.chessclock` moved to
-   `eu.fortysixandtwo.chessclock`, while the replacement Cartridges ID
-   `page.kramo.Cartridges` is itself EOL. Replace only with a live, non-EOL ID.
-3. **Upstream activity**: resolve the appstream `urls.vcs_browser` or `homepage`
-   (some `/source` pages redirect to GitHub/GitLab). Check archived state, latest
-   release, and recent source commits. Filter out translation-only, CI, and
-   dependency-bump commits when judging code activity — translation commits are
-   not app maintenance. For GitLab/GitHub repos, query commits on the source
-   path directly (e.g. `commits?path=src`). Slow/dormant upstream is not an
-   EOL signal by itself; flag it separately rather than silently keeping it as
-   "maintained".
-4. **Verify the result**: every remaining `full-desktop.Brewfile` ID must return
-   HTTP 200 from appstream with `is_eol` false and no entry in `/eol/message`.
+   Any EOL flag or EOL message is grounds to remove the line. Check packaging
+   status via `gh api repos/flathub/<app-id>` (`archived` and recent pushes):
+   an archived repo or a 404 often means the app was renamed or delisted.
+   Search Flathub (`org:flathub`) for the current ID before deleting:
+   `com.clarahobbs.chessclock` moved to `eu.fortysixandtwo.chessclock`, while
+   the replacement Cartridges ID `page.kramo.Cartridges` is itself EOL. Replace
+   only with a live, non-EOL ID.
+2. **FlatPark entries (`flatpak "<app-id>", remote: "flatpark"`)**:
+   - Confirm the app ID is listed in `https://flatpark.org/search-index.json`
+     (delisted apps disappear from the index) and resolves via
+     `flatpak remote-info --system flatpark <app-id>`.
+   - Fetch
+     `https://raw.githubusercontent.com/flatpark/flatpark/main/registry/<app-id>/flatpark.yml`
+     (the same registry source `scripts/refresh-featured-apps.py` uses). Verify
+     `policy.proprietary` is `false` for strictly FLOSS curations like
+     `full-desktop.Brewfile`, and inspect `source_url` / `website` and
+     `build.mode` (note that `extra-data` downloads prebuilt upstream binaries
+     at install time rather than building from source).
+   - Confirm the app ID is not denied in
+     `system_files/shared/usr/share/flatpak/flatpark.filter`
+     (`deny app/<app-id>/*`), which suppresses FlatPark duplicates of Flathub
+     IDs. If an app later lands on Flathub and becomes filtered out of
+     FlatPark, switch the entry to Flathub (`flatpak "<app-id>"`) or prune it.
+3. **Upstream activity (both remotes)**: resolve the upstream repository from
+   Flathub appstream (`urls.vcs_browser` or `homepage`; some `/source` pages
+   redirect to GitHub/GitLab) or FlatPark's `flatpark.yml` (`source_url` /
+   `website`). Check archived state, latest release, and recent source commits.
+   Filter out translation-only, CI, and dependency-bump commits when judging
+   code activity — translation commits are not app maintenance. For
+   GitLab/GitHub repos, query commits on the source path directly (e.g.
+   `commits?path=src`). Slow/dormant upstream is not an EOL signal by itself;
+   flag it separately rather than silently keeping it as "maintained".
+4. **Verify the result**:
+   - Every Flathub entry (`flatpak "<app-id>"`) must return HTTP 200 from
+     `https://flathub.org/api/v2/appstream/<app-id>` with `is_eol` false and no
+     entry in `/eol/message`.
+   - Every FlatPark entry (`flatpak "<app-id>", remote: "flatpark"`) must be
+     listed in `https://flatpark.org/search-index.json`, have a live
+     `registry/<app-id>/flatpark.yml` matching the Brewfile's license policy
+     (`policy.proprietary: false` for `full-desktop.Brewfile`), not be denied
+     by `system_files/shared/usr/share/flatpak/flatpark.filter`, and resolve
+     against the `flatpark` system remote.
+   - Run `brew bundle list --all --file=system_files/bluefin/usr/share/ublue-os/homebrew/full-desktop.Brewfile`
+     to confirm every line parses cleanly.
 
 ---
 
