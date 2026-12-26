@@ -156,7 +156,7 @@ jobs:
         # failure; the scan's own fail-closed results check still runs.
         continue-on-error: true
         if: env.BUILD_REQUIRED == 'true' && github.event_name != 'merge_group'
-        uses: projectbluefin/actions/bootc-build/scan-image@9a8faac56515bf8a528472724b3de07724c36959 # v1
+        uses: projectbluefin/actions/bootc-build/scan-image@20b4a7aa228e4d099cb0b77462d0c405b25128a1 # candidate for actions#867
         with:
           input: /tmp/scan-image.tar
           severity-threshold: CRITICAL
