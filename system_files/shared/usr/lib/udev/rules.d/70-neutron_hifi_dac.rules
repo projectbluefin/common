@@ -3,4 +3,4 @@
 # Udev rule written for unprivileged access of Neutron HiFi DAC V1 functionality
 # https://neutronhifi.com/devices/dac/v1
 
-SUBSYSTEM=="usb", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="82f9", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="82f9", TAG+="uaccess"
