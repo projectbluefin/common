@@ -185,6 +185,36 @@ teardown() {
     grep -q "\-\-tpm2-pcrs=7" "${WORKDIR}/cryptenroll.log"
 }
 
+# gum exits 130 when a prompt is aborted with Ctrl+C. An aborted prompt is not an
+# answer: nothing may be wiped, and no PIN-less enrollment may be created.
+@test "luks: aborting the toggle prompt leaves the TPM2 enrollment alone" {
+    local uuid="abort-uuid-toggle"
+    touch "${DEV_DIR}/${uuid}"
+    ln -s "${DEV_DIR}/${uuid}" "${DISK_BY_UUID_DIR}/${uuid}"
+    echo "rd.luks.uuid=${uuid}" > "${CMDLINE_FILE}"
+    printf '#!/bin/bash\necho call >> %s/gum_calls\nexit 130\n' "${WORKDIR}" > "${WORKDIR}/bin/gum"
+
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [ "$(wc -l < "${WORKDIR}/gum_calls")" -eq 1 ]
+    [ ! -e "${WORKDIR}/cryptenroll.log" ]
+}
+
+@test "luks: aborting the PIN prompt does not enroll without a PIN" {
+    local uuid="abort-uuid-pin"
+    touch "${DEV_DIR}/${uuid}"
+    ln -s "${DEV_DIR}/${uuid}" "${DISK_BY_UUID_DIR}/${uuid}"
+    echo "rd.luks.uuid=${uuid}" > "${CMDLINE_FILE}"
+    # Enable, then abort the PIN question.
+    printf '#!/bin/bash\necho call >> %s/gum_calls\n[ "$(wc -l < %s/gum_calls)" -eq 2 ] && exit 130\nexit 0\n' \
+        "${WORKDIR}" "${WORKDIR}" > "${WORKDIR}/bin/gum"
+
+    run bash "${LUKS_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [ "$(wc -l < "${WORKDIR}/gum_calls")" -eq 2 ]
+    [ ! -e "${WORKDIR}/cryptenroll.log" ]
+}
+
 # ---------------------------------------------------------------------------
 # find_root_luks_device — no rd.luks.* on the command line (Dakota installer)
 # ---------------------------------------------------------------------------
