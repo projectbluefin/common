@@ -9,6 +9,7 @@
 SHARED="${BATS_TEST_DIRNAME}/../system_files/shared"
 UNITS="${SHARED}/usr/lib/systemd/system"
 CONFIG="${SHARED}/etc/uupd/config.json"
+LOCKED_BREW="${SHARED}/usr/libexec/bluefin-brew-locked"
 RULES="${SHARED}/usr/share/polkit-1/rules.d/uupd.rules"
 
 # key FILE SECTION KEY: print every value of KEY inside [SECTION] of FILE.
@@ -78,10 +79,12 @@ JS
     [ "$(key "${UNITS}/uupd-manual.service" Unit After)" = "network-online.target" ]
 }
 
-@test "config.json disables distrobox and states uupd's hardware check values" {
+@test "config.json disables distrobox, wraps brew, and states uupd's hardware check values" {
+    [ -x "${LOCKED_BREW}" ]
     run python3 -c '
 import json, sys
 c = json.load(open(sys.argv[1]))
+assert c["modules"]["brew"]["path"] == "/usr/libexec/bluefin-brew-locked", c["modules"]["brew"]
 assert c["modules"]["distrobox"]["disable"] is True
 assert c["checks"]["hardware"] == {
     "enable": True,
@@ -92,6 +95,34 @@ assert c["checks"]["hardware"] == {
 }, c["checks"]["hardware"]
 ' "${CONFIG}"
     [ "$status" -eq 0 ]
+}
+
+@test "bluefin-brew-locked serializes concurrent brew invocations" {
+    prefix="${BATS_TEST_TMPDIR}/linuxbrew"
+    mkdir -p "${prefix}/bin"
+    cat > "${prefix}/bin/brew" <<'BREW'
+#!/bin/sh
+set -eu
+marker="${BLUEFIN_BREW_PREFIX}/in-flight"
+if ! (set -C; : > "${marker}") 2>/dev/null; then
+    echo "overlap detected" >&2
+    exit 99
+fi
+sleep 0.3
+rm -f "${marker}"
+printf '%s\n' "$*" >> "${BLUEFIN_BREW_PREFIX}/calls.log"
+BREW
+    chmod +x "${prefix}/bin/brew"
+
+    BLUEFIN_BREW_PREFIX="${prefix}" "${LOCKED_BREW}" update &
+    pid1=$!
+    BLUEFIN_BREW_PREFIX="${prefix}" "${LOCKED_BREW}" upgrade -y &
+    pid2=$!
+
+    wait "${pid1}"
+    wait "${pid2}"
+
+    [ "$(wc -l < "${prefix}/calls.log")" -eq 2 ]
 }
 
 @test "polkit rule covers only the two uupd services" {
