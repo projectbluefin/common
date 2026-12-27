@@ -58,29 +58,9 @@ teardown() {
     ! grep -q "/org/gnome/desktop/interface/text-scaling-factor" "${WORKDIR}/dconf.log"
 }
 
-@test "10-theming: Framework Laptop 13 (newer naming) applies text scaling fix" {
+@test "10-theming: Framework Laptop 13 (newer naming) keeps stock text scaling" {
     echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
     echo "Laptop 13 (Intel Core Ultra Series 1)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
-
-    run bash "${PATCHED_HOOK}"
-    [ "${status}" -eq 0 ]
-    grep -q "/org/gnome/desktop/peripherals/mouse/natural-scroll true" "${WORKDIR}/dconf.log"
-    grep -q "/org/gnome/desktop/interface/text-scaling-factor 1.25" "${WORKDIR}/dconf.log"
-}
-
-@test "10-theming: Framework Laptop 13 (older Intel naming) applies text scaling fix" {
-    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
-    echo "Laptop (13th Gen Intel Core)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
-
-    run bash "${PATCHED_HOOK}"
-    [ "${status}" -eq 0 ]
-    grep -q "/org/gnome/desktop/peripherals/mouse/natural-scroll true" "${WORKDIR}/dconf.log"
-    grep -q "/org/gnome/desktop/interface/text-scaling-factor 1.25" "${WORKDIR}/dconf.log"
-}
-
-@test "10-theming: Framework Laptop 12 skips text scaling fix" {
-    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
-    echo "Laptop 12 (13th Gen Intel Core)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
 
     run bash "${PATCHED_HOOK}"
     [ "${status}" -eq 0 ]
@@ -88,9 +68,9 @@ teardown() {
     ! grep -q "/org/gnome/desktop/interface/text-scaling-factor" "${WORKDIR}/dconf.log"
 }
 
-@test "10-theming: Framework Laptop 16 skips text scaling fix" {
+@test "10-theming: Framework Laptop 13 (older Intel naming) keeps stock text scaling" {
     echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
-    echo "Laptop 16 (AMD Ryzen 7040 Series)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    echo "Laptop (13th Gen Intel Core)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
 
     run bash "${PATCHED_HOOK}"
     [ "${status}" -eq 0 ]
@@ -118,6 +98,6 @@ teardown() {
     [ "${status}" -eq 0 ]
 
     grep -q "/org/gnome/desktop/peripherals/mouse/natural-scroll true" "${WORKDIR}/dconf.log"
-    grep -q "/org/gnome/desktop/interface/text-scaling-factor 1.25" "${WORKDIR}/dconf.log"
-    [ "$(wc -l < "${WORKDIR}/dconf.log")" -eq 2 ]
+    ! grep -q "/org/gnome/desktop/interface/text-scaling-factor" "${WORKDIR}/dconf.log"
+    [ "$(wc -l < "${WORKDIR}/dconf.log")" -eq 1 ]
 }

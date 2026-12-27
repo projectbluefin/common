@@ -120,7 +120,7 @@ source /usr/lib/ublue/setup-services/libsetup.sh
 |---|---|---|
 | `system-setup.hooks.d/10-framework.sh` | system | Intel Framework keyboard karg cleanup; Framework 13 Ryzen 7040 suspend fix; AMD 3.5mm jack cleanup |
 | `system-setup.hooks.d/11-asus.sh` | system | Enables asusd.service + asus-shutdown.service once asusctl is installed |
-| `user-setup.hooks.d/10-theming.sh` | user | Framework scroll/font tweaks; Thelio Astra Ampere logo (non-brew vendors) |
+| `user-setup.hooks.d/10-theming.sh` | user | Framework natural-scroll tweak; Thelio Astra Ampere logo (non-brew vendors) |
 | `user-setup.hooks.d/20-oem-brew.sh` | user | Generic OEM brew install + logo set (data-driven) |
 | `user-setup.hooks.d/12-framework-color.sh` | user | Assigns factory ICC color profiles to Framework 13/16 displays via colormgr |
 
