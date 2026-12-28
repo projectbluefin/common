@@ -161,6 +161,8 @@ hash. Only `frostyard/tap` is untapped, and only after every bundle succeeds;
 `ublue-os/tap` stays for other Brewfiles. If a bundle fails and no chairlift
 is installed afterwards, the legacy cask is reinstalled from its still-present
 tap before exit 1, so the next login's gate sees it and retries the migration.
+If that reinstall fails too, the pending inventory left by the failed run makes
+the next login run the bundle again, even with an unchanged hash.
 Detection must read *installed* state only (`brew info --json=v2 --installed`,
 which enumerates the Caskroom and resolves each entry from its own installed
 caskfile): once several taps are present, the bare token `chairlift` is

@@ -233,12 +233,17 @@ fi
 
 # Content-addressed check: hash all Brewfiles combined.
 # If unchanged, nothing else to do — fast exit without touching bundle —
-# except when migration above changed the installed set; in that case the
-# Brewfile's cask still needs installing and the run must reach brew bundle.
+# except when migration above changed the installed set, or when an earlier run
+# for these Brewfiles left its pending record behind. That run may have removed
+# the legacy ChairLift and then failed both to bundle and to restore it, so the
+# migration gate no longer sees it. In both cases the Brewfile's cask still
+# needs installing and the run must reach brew bundle.
 current_hash=$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)
 stored_hash=$(jq -r '.hash // ""' "${STATE_FILE}" 2>/dev/null || echo "")
+pending_hash=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
 
-if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 ]]; then
+if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 \
+    && "${pending_hash}" != "${current_hash}" ]]; then
     echo "brew-preinstall: Brewfiles unchanged (${current_hash:0:12}...), nothing to do"
     exit 0
 fi
@@ -269,7 +274,6 @@ installed_casks_before=$(brew list --cask) || {
 # lifecycle. The record is keyed by the Brewfile hash and cleared once a run
 # completes; a stale, missing or unreadable record falls back to the fresh
 # snapshot, which can only widen user ownership, never narrow it.
-pending_hash=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
 if [[ -n "${pending_hash}" && "${pending_hash}" == "${current_hash}" ]]; then
     echo "brew-preinstall: reusing pre-bundle inventory from an interrupted run"
     installed_packages_before=$(jq -r '.packages[]? // empty' "${PENDING_FILE}" 2>/dev/null || true)

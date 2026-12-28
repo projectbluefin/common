@@ -1607,6 +1607,34 @@ BREWFILE
     [[ "${output}" == *"no chairlift"* ]]
 }
 
+@test "brew-preinstall: installs chairlift on the next run when bundle and legacy restore both failed" {
+    # An outage right after the legacy uninstall fails the bundle and the
+    # restore alike. The next run sees no chairlift to migrate and an unchanged
+    # hash, so it must resume from the pending record instead of exiting early.
+    write_rebranded_chairlift_brewfile
+    current_hash="$(sha256sum "${WORKDIR}/preinstall.d/chairlift.Brewfile" | cut -d' ' -f1)"
+    mkdir -p "${WORKDIR}/.local/share/ublue-os"
+    printf '{"hash":"%s","packages":[],"casks":["projectbluefin/tap/chairlift"]}\n' "${current_hash}" \
+        > "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
+    write_chairlift_brew_mock ublue-os/tap 26.10.5 26.10.5 "ublue-os/tap projectbluefin/tap" 0 1 1
+    run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 1 ]
+
+    # Back online, with no chairlift installed.
+    write_chairlift_brew_mock none - 26.10.5 "ublue-os/tap projectbluefin/tap"
+    BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -q "brew bundle --file=${WORKDIR}/preinstall.d/chairlift.Brewfile" "${WORKDIR}/second.log"
+    grep -q '^projectbluefin/tap ' "${WORKDIR}/chairlift.installed"
+
+    # That run completed, so the one after it is a no-op again.
+    BREW_LOG="${WORKDIR}/third.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"nothing to do"* ]]
+    run grep -q "brew bundle" "${WORKDIR}/third.log"
+    [ "${status}" -eq 1 ]
+}
+
 @test "brew-preinstall: deferred untap only runs when bundle succeeds after migration" {
     # The legacy tap must remain tapped as long as bundle might still
     # fail — only drop it once the rebranded cask is in. This is the
