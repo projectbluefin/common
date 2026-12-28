@@ -289,6 +289,21 @@ sys.exit(os.waitstatus_to_exitcode(status))
     [ "${status}" -ne 0 ]
 }
 
+@test "enroll-secure-boot-key: a failed import exits non-zero without restart instructions" {
+    _extract_recipe enroll-secure-boot-key > "${WORKDIR}/enroll.sh"
+    cat > "${WORKDIR}/bin/mokutil" <<'EOF'
+#!/usr/bin/bash
+[ "$1" != "--import" ]
+EOF
+
+    _run_script "${WORKDIR}/enroll.sh"
+
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"Secure Boot key setup failed"* ]]
+    [[ "${output}" != *"At next reboot"* ]]
+    [[ "${output}" != *"Enroll MOK"* ]]
+}
+
 # ------------------------------------------------------ toggle-user-motd
 
 @test "toggle-user-motd: is a thin shim that delegates to uwelcome toggle" {
