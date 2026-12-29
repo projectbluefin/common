@@ -185,7 +185,12 @@ Prune entries that their store or upstream no longer maintains:
      (the same registry source `scripts/refresh-featured-apps.py` uses). Verify
      `policy.proprietary` is `false` for strictly FLOSS curations like
      `full-desktop.Brewfile`, and inspect `source_url` / `website` and
-     `build.mode` (note that `extra-data` downloads prebuilt upstream binaries
+     `build.mode`. `policy.proprietary: false` only means the app is not
+     proprietary; it does not prove an open-source license. Also check the
+     source repository's license is OSI-approved for the whole app (no
+     source-available, open-core or mixed-license terms such as
+     `catalog.source_public` pointing at a custom/multi-license LICENSE) and
+     reject or prune apps that fail (note that `extra-data` downloads prebuilt upstream binaries
      at install time rather than building from source).
    - Confirm the app ID is not denied in
      `system_files/shared/usr/share/flatpak/flatpark.filter`
@@ -205,6 +210,9 @@ Prune entries that their store or upstream no longer maintains:
    - Every Flathub entry (`flatpak "<app-id>"`) must return HTTP 200 from
      `https://flathub.org/api/v2/appstream/<app-id>` with `is_eol` false and no
      entry in `/eol/message`.
+   - Every entry must build for aarch64 (`arches` in Flathub's summary or
+     FlatPark's `flatpark.yml`); x86_64-only entries must carry the
+     `if Hardware::CPU.intel?` suffix so ARM machines skip them.
    - Every FlatPark entry (`flatpak "<app-id>", remote: "flatpark"`) must be
      listed in `https://flatpark.org/search-index.json`, have a live
      `registry/<app-id>/flatpark.yml` matching the Brewfile's license policy
