@@ -19,6 +19,7 @@ cosmetic defect; it ships an empty app to every user.
 
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+import io
 import os
 from pathlib import Path
 import re
@@ -1177,3 +1178,37 @@ def test_no_system_file_references_ask_projectbluefin_io():
         "these shipped files still reference ask.projectbluefin.io: "
         + ", ".join(str(o.relative_to(ROOT)) for o in offenders)
     )
+
+
+def _load_validator():
+    loader = SourceFileLoader("check_chairlift_config", str(CHAIRLIFT_VALIDATOR))
+    module = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    "status,failures,expected_calls",
+    [(503, 1, 2), (429, 1, 2), (404, 1, 1), (503, 99, 5)],
+)
+def test_validator_retries_only_transient_fetch_errors(
+    monkeypatch, status, failures, expected_calls
+):
+    validator = _load_validator()
+    calls = []
+
+    def fake_urlopen(url, timeout):
+        calls.append(url)
+        if len(calls) <= failures:
+            raise urllib.error.HTTPError(url, status, "boom", None, None)
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(validator.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(validator.time, "sleep", lambda _: None)
+
+    if failures < expected_calls:
+        assert validator._fetch("https://example.invalid/x") == "ok"
+    else:
+        with pytest.raises(urllib.error.HTTPError):
+            validator._fetch("https://example.invalid/x")
+    assert len(calls) == expected_calls

@@ -43,6 +43,7 @@ cask drift between commits (with ci-alert.yml alerting on main failures).
 from pathlib import Path
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -63,6 +64,7 @@ CASK_URL = (
     "https://raw.githubusercontent.com/projectbluefin/homebrew-tap/main/"
     "Casks/chairlift.rb"
 )
+FETCH_ATTEMPTS = 5
 
 ROOT = Path(__file__).resolve().parent.parent
 OUR_CONFIG = ROOT / "system_files/shared/usr/share/chairlift/config.yml"
@@ -80,8 +82,18 @@ def _fetch(url: str) -> str:
     # repository content anonymously and does not draw on the api.github.com
     # rate limit, so a token would buy nothing and would hand a credential to
     # a request that never needed one.
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return response.read().decode("utf-8")
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                return response.read().decode("utf-8")
+        except (urllib.error.URLError, TimeoutError) as err:
+            # A 404 means the pinned tag or path is wrong, so retrying only
+            # wastes time. Server errors and dropped connections often pass.
+            code = getattr(err, "code", None)
+            permanent = code is not None and code < 500 and code != 429
+            if permanent or attempt == FETCH_ATTEMPTS:
+                raise
+            time.sleep(2**attempt)
 
 
 def parse_cask_ref(cask_source: str) -> str:
