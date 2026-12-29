@@ -211,14 +211,18 @@ Prune entries that their store or upstream no longer maintains:
      `https://flathub.org/api/v2/appstream/<app-id>` with `is_eol` false and no
      entry in `/eol/message`.
    - Every entry must build for aarch64 (`arches` in Flathub's summary or
-     FlatPark's `flatpark.yml`); x86_64-only entries must carry the
-     `if Hardware::CPU.intel?` suffix so ARM machines skip them.
+     FlatPark's `flatpark.yml`); x86_64-only entries must sit inside an
+     `if Hardware::CPU.intel?` ... `end` block (not a trailing `if` suffix, which
+     `scripts/validate-brewfiles.sh` rejects) so ARM machines skip them.
    - Every FlatPark entry (`flatpak "<app-id>", remote: "flatpark"`) must be
      listed in `https://flatpark.org/search-index.json`, have a live
      `registry/<app-id>/flatpark.yml` matching the Brewfile's license policy
      (`policy.proprietary: false` for `full-desktop.Brewfile`), not be denied
      by `system_files/shared/usr/share/flatpak/flatpark.filter`, and resolve
      against the `flatpark` system remote.
+   - Every entry must be open source: the source repository's license must be
+     OSI-approved for the whole app. Source-available, open-core and
+     mixed-license apps fail this audit even if `policy.proprietary` is `false`.
    - Run `brew bundle list --all --file=system_files/bluefin/usr/share/ublue-os/homebrew/full-desktop.Brewfile`
      to confirm every line parses cleanly.
 
