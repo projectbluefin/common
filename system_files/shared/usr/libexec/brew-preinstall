@@ -204,6 +204,33 @@ if [[ -n "${installed_chairlift_json}" ]]; then
         if [[ "${legacy_chairlift_token}" == frostyard/tap/chairlift ]]; then
             frostyard_tapped=1
         fi
+        # Record the pre-bundle inventory BEFORE the uninstall. If the run
+        # stops after the uninstall (killed, or the snapshot below fails), the
+        # migration gate sees no ChairLift next boot and the unchanged-hash
+        # early-exit would strand the user without it; a pending record keyed
+        # to this Brewfile hash lets the retry still reach brew bundle.
+        # The legacy cask is left out of the casks list: the uninstall removes
+        # it, so it must not be adopted as user-owned.
+        pending_hash_early=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
+        early_hash=$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)
+        if [[ "${pending_hash_early}" != "${early_hash}" ]]; then
+            early_packages=$(brew list --formula) || {
+                echo "brew-preinstall: error: could not snapshot installed formulae; state unchanged, will retry"
+                exit 1
+            }
+            early_casks=$(brew list --cask) || {
+                echo "brew-preinstall: error: could not snapshot installed casks; state unchanged, will retry"
+                exit 1
+            }
+            early_casks=$(grep -vxE '(.*/)?chairlift' <<< "${early_casks}" || true)
+            mkdir -p "$(dirname "${PENDING_FILE}")"
+            jq -n \
+                --arg hash "${early_hash}" \
+                --argjson packages "$(echo "${early_packages}" | jq -R . | jq -s 'map(select(length > 0))')" \
+                --argjson casks "$(echo "${early_casks}" | jq -R . | jq -s 'map(select(length > 0))')" \
+                '{"hash": $hash, "packages": $packages, "casks": $casks}' > "${PENDING_FILE}.tmp"
+            mv -f "${PENDING_FILE}.tmp" "${PENDING_FILE}"
+        fi
         if brew uninstall --cask "${legacy_chairlift_token}"; then
             # Migration changed the installed set, so the content-addressed
             # check below cannot be a no-op: brew bundle must still run to
@@ -238,7 +265,11 @@ fi
 current_hash=$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)
 stored_hash=$(jq -r '.hash // ""' "${STATE_FILE}" 2>/dev/null || echo "")
 
-if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 ]]; then
+# A pending record for this hash means an earlier run stopped mid-way (e.g.
+# after the legacy ChairLift uninstall), so the bundle must still run.
+early_pending_hash=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
+if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 \
+    && "${early_pending_hash}" != "${current_hash}" ]]; then
     echo "brew-preinstall: Brewfiles unchanged (${current_hash:0:12}...), nothing to do"
     exit 0
 fi

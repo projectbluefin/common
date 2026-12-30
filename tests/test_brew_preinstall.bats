@@ -1235,6 +1235,10 @@ case "\$1" in
         exit 1
         ;;
     list)
+        # Simulate a run that stops right after the legacy uninstall.
+        if [[ -e '${WORKDIR}/list.fail-after-uninstall' && "\${installed_tap}" == none ]]; then
+            exit 1
+        fi
         # Real Homebrew: bare inventory queries succeed even when empty, but
         # a named query resolves the bare token first, so it errors when the
         # token is ambiguous or the cask is absent.
@@ -1491,6 +1495,30 @@ BREWFILE
     [[ "${output}" == *"will retry"* ]]
     stored_hash="$(jq -r '.hash' "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json")"
     [ "${stored_hash}" = "${current_hash}" ]
+}
+
+@test "brew-preinstall: pending record is written before the legacy uninstall so an interrupted run is retried" {
+    # Regression (#2000): the legacy cask was uninstalled before any record
+    # existed. A failure right after left no ChairLift, no record, and the
+    # unchanged hash exited early with "nothing to do".
+    write_rebranded_chairlift_brewfile
+    current_hash="$(sha256sum "${WORKDIR}/preinstall.d/chairlift.Brewfile" | cut -d' ' -f1)"
+    mkdir -p "${WORKDIR}/.local/share/ublue-os"
+    printf '{"hash":"%s","packages":[],"casks":["projectbluefin/tap/chairlift"]}\n' "${current_hash}" \
+        > "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
+    write_chairlift_brew_mock frostyard/tap 0.10.1 0.12.2 "frostyard/tap ublue-os/tap projectbluefin/tap"
+    touch "${WORKDIR}/list.fail-after-uninstall"
+
+    BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 1 ]
+    [ -f "${WORKDIR}/.local/share/ublue-os/brew-preinstall-pending.json" ]
+    [ "$(jq -r '.hash' "${WORKDIR}/.local/share/ublue-os/brew-preinstall-pending.json")" = "${current_hash}" ]
+
+    rm -f "${WORKDIR}/list.fail-after-uninstall"
+    BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"reusing pre-bundle inventory"* ]]
+    grep -q "brew bundle --file=${WORKDIR}/preinstall.d/chairlift.Brewfile" "${WORKDIR}/second.log"
 }
 
 @test "brew-preinstall: external-chairlift flag skips legacy chairlift migration" {
