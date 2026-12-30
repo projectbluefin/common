@@ -37,6 +37,7 @@ triggers, runner versions, permissions, and dependency pins.
 | [scorecard.yml](../../.github/workflows/scorecard.yml) | OpenSSF security reporting |
 | [prow.yml](../../.github/workflows/prow.yml) | Issue/PR commands and merge-queue routing; see [labels](label-workflow.md) |
 | [bazaar-featured-refresh.yml](../../.github/workflows/bazaar-featured-refresh.yml) | Refresh the featured-app row by PR, without auto-merge |
+| [ci-alert.yml](../../.github/workflows/ci-alert.yml) | Open, reopen, and close alert issues for watched workflows on `main` |
 
 ## Boundaries
 
