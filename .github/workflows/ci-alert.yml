@@ -12,6 +12,7 @@ on:
       - "Refresh Bazaar featured apps"
       - "Scorecard supply-chain security"
       - "Validate ChairLift Config"
+      - "Validate Brewfiles"
     types: [completed]
 
 permissions: {}

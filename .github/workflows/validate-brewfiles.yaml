@@ -13,6 +13,12 @@ on:
       - "tests/test_validate_brewfiles.bats"
       - ".github/workflows/validate-brewfiles.yaml"
       - "Justfile"
+  # An app can be removed from its store after the change adding it has merged,
+  # so also check the lists every week.
+  schedule:
+    - cron: "43 9 * * 2"
+  workflow_dispatch:
+
 jobs:
   validate:
     runs-on: ubuntu-latest
