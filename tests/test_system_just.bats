@@ -472,6 +472,48 @@ MOCK
     grep -q "gh issue comment 777 --repo projectbluefin/utah" "${COMMAND_LOG}"
 }
 
+@test "confirm: failed units and footer are separate from the table" {
+    _setup_issue_mocks
+    _write_mock "systemctl" <<'MOCK'
+#!/bin/bash
+echo "broken.service loaded failed failed Broken"
+MOCK
+    _extract_recipe "confirm" "${WORKDIR}/confirm.sh"
+    printf '{"image-name":"utah","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+
+    _run_recipe "confirm.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/no-machine-id" \
+        ISSUE_NUMBER=777
+    [ "$status" -eq 0 ]
+    # A Markdown table only ends at a blank line.
+    [[ "$output" == *$'| Device ID | `unknown` |\n\n**Failed units:** broken.service\n\n_Submitted via `ujust confirm 777`_'* ]]
+}
+
+@test "verify: footer is separate from the table and from the journal block" {
+    _setup_issue_mocks
+    _extract_recipe "verify" "${WORKDIR}/verify.sh"
+    printf '{"image-name":"utah","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+
+    _run_recipe "verify.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/no-machine-id" \
+        ISSUE_NUMBER=888 \
+        MOCK_CHOOSE="✅ Fixed" \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'| Device ID | `unknown` |\n\n_Submitted via `ujust verify 888`_'* ]]
+
+    _run_recipe "verify.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/no-machine-id" \
+        ISSUE_NUMBER=888 \
+        MOCK_CHOOSE="❌ Still broken" \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'</details>\n\n_Submitted via `ujust verify 888`_'* ]]
+}
+
 @test "verify: posts verification comment with redacted journal to resolved repository" {
     _setup_issue_mocks
     _extract_recipe "verify" "${WORKDIR}/verify.sh"

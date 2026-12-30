@@ -225,6 +225,8 @@ confirm issue_number:
     fi
 
     # Build the comment
+    # $(...) drops trailing newlines, so each appended section starts with two:
+    # without a blank line GitHub renders it as another row of the table.
     COMMENT="$(cat <<EOF
     ### ✋ I also experience this issue
 
@@ -240,12 +242,14 @@ confirm issue_number:
     if [[ -n "${FAILED_UNITS}" ]]; then
         COMMENT+="$(cat <<EOF
 
+
     **Failed units:** $(echo "${FAILED_UNITS}" | tr '\n' ',' | sed 's/,$//')
 
     EOF
     )"
     fi
     COMMENT+="$(cat <<EOF
+
 
     _Submitted via \`ujust confirm ${ISSUE}\`_
 
@@ -407,6 +411,7 @@ verify issue_number:
     )"
     fi
     COMMENT+="$(cat <<EOF
+
 
     _Submitted via \`ujust verify ${ISSUE}\`_
 
