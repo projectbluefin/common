@@ -214,8 +214,50 @@ confirm issue_number:
     BOOTED_DIGEST="$(echo "${BOOTC_JSON}" | jq -r '.status.booted.imageDigest // "unknown"')"
     KERNEL_VER="$(uname -r)"
     ARCH="$(uname -m)"
+    _scrub_privacy() {
+        local hostname_file="${HOSTNAME_FILE:-/etc/hostname}"
+        local local_host local_user
+        local_host="$(tr -d '[:space:]' < "${hostname_file}" 2>/dev/null || true)"
+        [[ -n "${local_host}" ]] || local_host="$(hostname 2>/dev/null || true)"
+        local_user="${USER:-$(id -un 2>/dev/null || true)}"
+
+        local host_sed=() user_sed=()
+        if [[ -n "${local_host}" ]]; then
+            local host_re host_esc_re
+            host_re="$(printf '%s' "${local_host}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
+            host_sed=(-e "s/${host_re}/<hostname>/Ig")
+            if [[ "${local_host}" == *-* ]]; then
+                host_esc_re="$(printf '%s' "${local_host}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g; s/-/\\\\x2d/g')"
+                host_sed+=(-e "s/${host_esc_re}/<hostname>/Ig")
+            fi
+        fi
+        if [[ -n "${local_user}" && "${local_user}" != "root" ]]; then
+            local user_re user_esc_re
+            user_re="$(printf '%s' "${local_user}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
+            user_sed=(-e "s/\\<${user_re}\\>/<user>/g")
+            if [[ "${local_user}" == *-* ]]; then
+                user_esc_re="$(printf '%s' "${local_user}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g; s/-/\\\\x2d/g')"
+                user_sed+=(-e "s/\\<${user_esc_re}\\>/<user>/g")
+            fi
+        fi
+
+        sed -E \
+            -e 's#(/var)?/home/[^/[:space:]:;,"'\''()<>]+#\1/home/<redacted>#g' \
+            -e 's#\<(by-id/|by\\{1,2}x2did-)[^][:space:]"'\''`()[{}<>,;/]+(\.(service|socket|target|mount|automount|swap|timer|path|slice|scope|device))#\1<serial>\2#g' \
+            -e 's#\<(by-id/|by\\{1,2}x2did-)[^][:space:]"'\''`()[{}<>,;/]+#\1<serial>#g' \
+            -e 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' \
+            -e 's/\<((en|wl|ww)x[0-9A-Fa-f]{12}|dev(_[0-9A-Fa-f]{2}){6})\>/<mac>/g' \
+            -e 's/(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)/\1<mac>\3/g' \
+            -e 's/(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)/\1<mac>\3/g' \
+            -e 's/(^|[^0-9A-Za-z:])([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}([^0-9A-Za-z:]|$)/\1<ipv6>\3/g' \
+            -e 's/(^|[^0-9A-Za-z:])([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}([^0-9A-Za-z:]|$)/\1<ipv6>\3/g' \
+            -e 's/(^|[^0-9A-Za-z:])(([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?(%[0-9A-Za-z_.-]+)?([^0-9A-Za-z:]|$)/\1<ipv6>\7/g' \
+            -e 's/(^|[^0-9A-Za-z:])(([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?(%[0-9A-Za-z_.-]+)?([^0-9A-Za-z:]|$)/\1<ipv6>\7/g' \
+            "${host_sed[@]}" "${user_sed[@]}"
+    }
+
     FAILED_UNITS="$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null \
-                   | awk '{print $1}' | head -10 || echo "")"
+                   | awk '{print $1}' | head -10 | _scrub_privacy || echo "")"
 
     MACHINE_ID_FILE="${MACHINE_ID_FILE:-/etc/machine-id}"
     if [[ -r "${MACHINE_ID_FILE}" ]]; then
@@ -355,28 +397,52 @@ verify issue_number:
     JOURNAL_SNIPPET=""
     if [[ "${RESULT}" == "still-broken" || "${RESULT}" == "different" ]]; then
         if gum confirm "Include recent journal logs for debugging? (last 50 lines of relevant services)" --default=false; then
-            # Scrub home paths, MAC addresses, IPv6, IPv4 and the local hostname.
+            # Scrub home paths, by-id serials, MAC addresses, IPv6, IPv4, local hostname, and username.
             # MAC runs before IPv6 (both use colons); IPv6 needs "::" or all 8
             # groups so clock times like 14:54:30 are left alone.
-            HOSTNAME_FILE="${HOSTNAME_FILE:-/etc/hostname}"
-            LOCAL_HOST="$(tr -d '[:space:]' < "${HOSTNAME_FILE}" 2>/dev/null || true)"
-            [[ -n "${LOCAL_HOST}" ]] || LOCAL_HOST="$(hostname 2>/dev/null || true)"
-            HOST_SED=()
-            if [[ -n "${LOCAL_HOST}" ]]; then
-                HOST_RE="$(printf '%s' "${LOCAL_HOST}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
-                HOST_SED=(-e "s/${HOST_RE}/<hostname>/Ig")
-            fi
-            JOURNAL_SNIPPET="$(journalctl --no-pager -b -n 50 --priority=err..emerg 2>/dev/null \
-                | sed -E \
-                    -e 's|/home/[^/[:space:]]+/|/home/<redacted>/|g' \
+            _scrub_privacy() {
+                local hostname_file="${HOSTNAME_FILE:-/etc/hostname}"
+                local local_host local_user
+                local_host="$(tr -d '[:space:]' < "${hostname_file}" 2>/dev/null || true)"
+                [[ -n "${local_host}" ]] || local_host="$(hostname 2>/dev/null || true)"
+                local_user="${USER:-$(id -un 2>/dev/null || true)}"
+
+                local host_sed=() user_sed=()
+                if [[ -n "${local_host}" ]]; then
+                    local host_re host_esc_re
+                    host_re="$(printf '%s' "${local_host}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
+                    host_sed=(-e "s/${host_re}/<hostname>/Ig")
+                    if [[ "${local_host}" == *-* ]]; then
+                        host_esc_re="$(printf '%s' "${local_host}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g; s/-/\\\\x2d/g')"
+                        host_sed+=(-e "s/${host_esc_re}/<hostname>/Ig")
+                    fi
+                fi
+                if [[ -n "${local_user}" && "${local_user}" != "root" ]]; then
+                    local user_re user_esc_re
+                    user_re="$(printf '%s' "${local_user}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g')"
+                    user_sed=(-e "s/\\<${user_re}\\>/<user>/g")
+                    if [[ "${local_user}" == *-* ]]; then
+                        user_esc_re="$(printf '%s' "${local_user}" | sed -E 's/[][\\.*^$+?(){}|\/]/\\&/g; s/-/\\\\x2d/g')"
+                        user_sed+=(-e "s/\\<${user_esc_re}\\>/<user>/g")
+                    fi
+                fi
+
+                sed -E \
+                    -e 's#(/var)?/home/[^/[:space:]:;,"'\''()<>]+#\1/home/<redacted>#g' \
+                    -e 's#\<(by-id/|by\\{1,2}x2did-)[^][:space:]"'\''`()[{}<>,;/]+(\.(service|socket|target|mount|automount|swap|timer|path|slice|scope|device))#\1<serial>\2#g' \
+                    -e 's#\<(by-id/|by\\{1,2}x2did-)[^][:space:]"'\''`()[{}<>,;/]+#\1<serial>#g' \
                     -e 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g' \
+                    -e 's/\<((en|wl|ww)x[0-9A-Fa-f]{12}|dev(_[0-9A-Fa-f]{2}){6})\>/<mac>/g' \
                     -e 's/(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)/\1<mac>\3/g' \
                     -e 's/(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)/\1<mac>\3/g' \
                     -e 's/(^|[^0-9A-Za-z:])([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}([^0-9A-Za-z:]|$)/\1<ipv6>\3/g' \
                     -e 's/(^|[^0-9A-Za-z:])([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}([^0-9A-Za-z:]|$)/\1<ipv6>\3/g' \
                     -e 's/(^|[^0-9A-Za-z:])(([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?(%[0-9A-Za-z_.-]+)?([^0-9A-Za-z:]|$)/\1<ipv6>\7/g' \
                     -e 's/(^|[^0-9A-Za-z:])(([0-9A-Fa-f]{1,4}:){1,7}|:):([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,6})?(%[0-9A-Za-z_.-]+)?([^0-9A-Za-z:]|$)/\1<ipv6>\7/g' \
-                    "${HOST_SED[@]}" || echo "")"
+                    "${host_sed[@]}" "${user_sed[@]}"
+            }
+            JOURNAL_SNIPPET="$(journalctl --no-pager -b -n 50 --priority=err..emerg 2>/dev/null \
+                | _scrub_privacy || echo "")"
         fi
     fi
 
