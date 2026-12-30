@@ -54,11 +54,16 @@ enroll-secure-boot-key:
         exit 1
     fi
     ENROLLMENT_PASSWORD="universalblue"
-    sudo bash <<EOF
+    if ! sudo bash <<EOF
     mokutil --timeout -1
     echo -e "$ENROLLMENT_PASSWORD\n$ENROLLMENT_PASSWORD" | mokutil --import "/etc/pki/akmods/certs/akmods-ublue.der"
     EOF
-    echo 'At next reboot, the mokutil UEFI menu UI will be displayed (*QWERTY* keyboard input and navigation).\nThen, select "Enroll MOK", and input "universalblue" as the password'
+    then
+        echo "Secure Boot key setup failed. See the error above." >&2
+        exit 1
+    fi
+    echo 'At next reboot, the mokutil UEFI menu UI will be displayed (*QWERTY* keyboard input and navigation).'
+    echo 'Then, select "Enroll MOK", and input "universalblue" as the password'
 
 # Toggle display of the welcome banner in terminal
 # Note: uwelcome owns its own state at ~/.config/uwelcome/disabled. This recipe
