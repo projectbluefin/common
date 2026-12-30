@@ -7,6 +7,8 @@
 #
 # Run: bats tests/test_oem_brew.bats
 
+bats_require_minimum_version 1.5.0
+
 OEM_BREW_HOOK="$BATS_TEST_DIRNAME/../system_files/shared/usr/share/ublue-os/user-setup.hooks.d/20-oem-brew.sh"
 LIBSETUP_REAL="$BATS_TEST_DIRNAME/../system_files/shared/usr/lib/ublue/setup-services/libsetup.sh"
 FRAMEWORK_BREWFILE="$BATS_TEST_DIRNAME/../system_files/shared/usr/share/ublue-os/oem/Framework/packages.Brewfile"
