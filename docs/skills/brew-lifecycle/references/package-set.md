@@ -151,9 +151,10 @@ The bundle only covers **install**. Do not add an uninstall action for a
 bundle, and do not invent a group to express one — an unknown group key fails
 ChairLift's strict schema validation and disables the whole application.
 
-CI's `scripts/validate-brewfiles.sh` validator skips `flatpak` lines (it only
-validates `brew` and `cask` lines), so the unit tests in `test_chairlift_config.py`
-are what pin these app ids.
+CI runs `scripts/validate-brewfiles.sh` to check `brew`, `cask` and `flatpak`
+entries. For each Flatpak, the script checks the app ID format and looks up
+the ID on Flathub by default. For entries with `remote: "flatpark"`, it checks
+that the ID appears in FlatPark's index and that the FlatPark filter allows it.
 
 ### Auditing Flatpak entries for maintenance
 
