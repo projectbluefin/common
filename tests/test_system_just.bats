@@ -87,6 +87,7 @@ echo "flatpak $*" >> "${COMMAND_LOG}"
 if [ "$1" = "list" ]; then
     [ "${MOCK_VMS_INSTALLED:-0}" = "1" ] && echo "org.virt_manager.virt-manager"
 fi
+[ "$1" = "uninstall" ] && exit "${MOCK_UNINSTALL_RC:-0}"
 exit 0
 MOCK
 
@@ -153,6 +154,14 @@ _run_recipe() {
     [ "$status" -eq 0 ]
     ! grep -q "uri_default" "${HOME}/.config/libvirt/libvirt.conf"
     grep -q "keep_me" "${HOME}/.config/libvirt/libvirt.conf"
+}
+
+@test "toggle-vms: failed uninstall exits non-zero and leaves libvirt.conf alone" {
+    printf 'uri_default = "qemu:///session"\n' > "${HOME}/.config/libvirt/libvirt.conf"
+    _run_recipe "toggle-vms.sh" MOCK_VMS_INSTALLED=1 MOCK_UNINSTALL_RC=1
+    [ "$status" -ne 0 ]
+    [[ "$output" != *"VM stack removed."* ]]
+    grep -q "uri_default" "${HOME}/.config/libvirt/libvirt.conf"
 }
 
 # --- check-sb-key --------------------------------------------------------
