@@ -7,6 +7,11 @@ on:
       - "Build"
       - "Validate PR"
       - "Unit Tests"
+      - "E2E"
+      - "Weekly Release"
+      - "Refresh Bazaar featured apps"
+      - "Scorecard supply-chain security"
+      - "Validate ChairLift Config"
     types: [completed]
 
 permissions: {}
