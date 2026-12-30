@@ -338,8 +338,8 @@ def test_schema_validator_pins_the_shipped_chairlift_release():
     validator = CHAIRLIFT_VALIDATOR.read_text(encoding="utf-8")
 
     refs = re.findall(r'^CHAIRLIFT_SCHEMA_REF = "([^"]+)"$', validator, re.MULTILINE)
-    assert refs == ["v26.10.5"], (
-        f"expected exactly one CHAIRLIFT_SCHEMA_REF pinned to v26.10.5, got {refs}"
+    assert refs == ["v26.12.11"], (
+        f"expected exactly one CHAIRLIFT_SCHEMA_REF pinned to v26.12.11, got {refs}"
     )
 
     urls = re.findall(r"https://raw\.githubusercontent\.com/projectbluefin/chairlift/\S*", validator)
@@ -853,8 +853,8 @@ def test_airlift_provenance_cites_the_cask_pin():
     """
     validator = CHAIRLIFT_VALIDATOR.read_text(encoding="utf-8")
     refs = re.findall(r'^CHAIRLIFT_SCHEMA_REF = "([^"]+)"$', validator, re.MULTILINE)
-    assert refs == ["v26.10.5"], (
-        f"expected exactly one CHAIRLIFT_SCHEMA_REF pinned to v26.10.5, got {refs}"
+    assert refs == ["v26.12.11"], (
+        f"expected exactly one CHAIRLIFT_SCHEMA_REF pinned to v26.12.11, got {refs}"
     )
     pin = refs[0]
 
