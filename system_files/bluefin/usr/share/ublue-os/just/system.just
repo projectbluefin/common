@@ -59,7 +59,7 @@ toggle-vms:
         gum confirm "Remove the VM stack (virt-manager + QEMU)?" || exit 0
         flatpak uninstall --system --noninteractive \
             org.virt_manager.virt-manager \
-            org.virt_manager.virt_manager.Extension.Qemu 2>/dev/null || true
+            org.virt_manager.virt_manager.Extension.Qemu
         sed -i '/uri_default.*session/d' "${HOME}/.config/libvirt/libvirt.conf" 2>/dev/null || true
         echo "VM stack removed."
     else
