@@ -72,6 +72,15 @@ def test_curated_uses_modern_schema_shape():
         assert expected_appid not in denied_prefixes
 
 
+def test_games_section_offers_irori():
+    sections = [row["section"] for row in _load_yaml(CURATED)["rows"] if "section" in row]
+    games = next(s for s in sections if s["title"]["en"] == "Games")
+    appids = games["appids"]["list"]
+
+    assert appids.count("app.irori.Irori") == 1
+    assert "com.heroicgameslauncher.hgl" in appids
+
+
 def test_blocklisted_apps_stay_out_of_curated_content():
     blocklist = _load_yaml(BLOCKLIST)
     curated = _load_yaml(CURATED)
