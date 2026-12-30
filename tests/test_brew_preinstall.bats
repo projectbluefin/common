@@ -111,7 +111,7 @@ teardown() {
     [[ "${unit_section}" == *"StartLimitBurst=3"* ]]
     [[ "${service_section}" != *"StartLimitBurst="* ]]
     grep -Fxq "WantedBy=graphical-session.target" "${BREW_PREINSTALL_SERVICE}"
-    ! grep -q "network-online.target" "${BREW_PREINSTALL_SERVICE}"
+    run ! grep -q "network-online.target" "${BREW_PREINSTALL_SERVICE}"
     ! grep -q "network-online.target" "${UBLUE_USER_SETUP_SERVICE}"
 }
 
@@ -182,7 +182,7 @@ EOF
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_WRAPPER}" --external-chairlift
     [ "${status}" -eq 0 ]
-    ! grep -q 'chairlift\|frostyard/tap' "${WORKDIR}/brew.log"
+    run ! grep -q 'chairlift\|frostyard/tap' "${WORKDIR}/brew.log"
     grep -Fxq "brew bundle --file=${WORKDIR}/preinstall.d/system-cli.Brewfile" "${WORKDIR}/brew.log"
     grep -Fxq 'brew uninstall --cask other' "${WORKDIR}/brew.log"
     expected_hash="$(sha256sum "${WORKDIR}/preinstall.d/system-cli.Brewfile" | cut -d' ' -f1)"
@@ -387,7 +387,7 @@ EOF
     echo 'brew "ripgrep"' > "${WORKDIR}/preinstall.d/system-cli.Brewfile"
     BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q '^brew uninstall htop ' "${WORKDIR}/second.log"
+    run ! grep -q '^brew uninstall htop ' "${WORKDIR}/second.log"
     jq -e '.packages == ["ripgrep"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -419,7 +419,7 @@ EOF
     mock_brew_lists "ripgrep" ""
     BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q '^brew uninstall ripgrep ' "${WORKDIR}/second.log"
+    run ! grep -q '^brew uninstall ripgrep ' "${WORKDIR}/second.log"
     jq -e '.packages == ["fd", "ripgrep"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -715,7 +715,7 @@ BREWMOCK
     echo 'cask "zed"' > "${WORKDIR}/preinstall.d/chairlift.Brewfile"
     BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q '^brew uninstall --cask chairlift$' "${WORKDIR}/second.log"
+    run ! grep -q '^brew uninstall --cask chairlift$' "${WORKDIR}/second.log"
     jq -e '.casks == ["zed"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -746,7 +746,7 @@ BREWMOCK
     mock_brew_lists "" "chairlift"
     BREW_LOG="${WORKDIR}/second.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q '^brew uninstall --cask chairlift$' "${WORKDIR}/second.log"
+    run ! grep -q '^brew uninstall --cask chairlift$' "${WORKDIR}/second.log"
     jq -e '.casks == ["chairlift", "zed"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -760,7 +760,7 @@ BREWMOCK
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q "uninstall --cask chairlift" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall --cask chairlift" "${WORKDIR}/brew.log" 2>/dev/null
     jq -e '.casks == ["chairlift"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -774,7 +774,7 @@ BREWMOCK
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q "uninstall ripgrep" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall ripgrep" "${WORKDIR}/brew.log" 2>/dev/null
     jq -e '.packages == ["ripgrep"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -789,7 +789,7 @@ BREWMOCK
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
     [[ "${output}" != *"removing cask frostyard/tap/chairlift"* ]]
-    ! grep -q "uninstall --cask" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall --cask" "${WORKDIR}/brew.log" 2>/dev/null
     jq -e '.casks == ["chairlift"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -804,7 +804,7 @@ BREWMOCK
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
     [[ "${output}" != *"removing homebrew/core/ripgrep"* ]]
-    ! grep -q "uninstall homebrew/core/ripgrep" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall homebrew/core/ripgrep" "${WORKDIR}/brew.log" 2>/dev/null
     jq -e '.packages == ["ripgrep"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -883,7 +883,7 @@ BREWMOCK
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 1 ]
-    ! grep -q "uninstall" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall" "${WORKDIR}/brew.log" 2>/dev/null
     stored_hash="$(jq -r '.hash' "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json")"
     [ "${stored_hash}" = "oldhash" ]
 }
@@ -898,7 +898,7 @@ BREWMOCK
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"state file is corrupt"* ]]
-    ! grep -q "uninstall" "${WORKDIR}/brew.log" 2>/dev/null
+    run ! grep -q "uninstall" "${WORKDIR}/brew.log" 2>/dev/null
     jq -e . "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json" >/dev/null
 }
 
@@ -956,7 +956,7 @@ BREWMOCK
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"could not snapshot installed formulae"* ]]
-    ! grep -q '^brew bundle ' "${WORKDIR}/brew.log"
+    run ! grep -q '^brew bundle ' "${WORKDIR}/brew.log"
     jq -e '.hash == "oldhash" and .packages == ["fd"]' \
         "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
 }
@@ -1130,7 +1130,7 @@ BREWMOCK
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"will retry"* ]]
-    ! grep -q "^brew bundle" "${WORKDIR}/brew.log"
+    run ! grep -q "^brew bundle" "${WORKDIR}/brew.log"
     [ ! -f "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json" ]
 }
 
@@ -1344,8 +1344,8 @@ BREWFILE
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
-    ! grep -q "brew untap frostyard/tap" "${WORKDIR}/brew.log"
+    run ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
+    run ! grep -q "brew untap frostyard/tap" "${WORKDIR}/brew.log"
     [ -f "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json" ]
 }
 
@@ -1367,7 +1367,7 @@ BREWFILE
 
     BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
+    run ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
     ! grep -q "brew untap" "${WORKDIR}/brew.log"
 }
 
@@ -1468,7 +1468,7 @@ BREWFILE
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"nothing to do"* ]]
     [[ "${output}" != *"migrating legacy chairlift"* ]]
-    ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
+    run ! grep -q "brew uninstall --cask" "${WORKDIR}/brew.log"
     stored_hash="$(jq -r '.hash' "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json")"
     [ "${stored_hash}" = "${current_hash}" ]
 }

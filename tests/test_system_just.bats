@@ -5,6 +5,8 @@
 # channel-mapping and confirmation logic can be exercised without touching the
 # host.
 
+bats_require_minimum_version 1.5.0
+
 SYSTEM_JUST="${BATS_TEST_DIRNAME}/../system_files/bluefin/usr/share/ublue-os/just/system.just"
 WORKDIR=""
 MOCKDIR=""
@@ -152,7 +154,7 @@ _run_recipe() {
         > "${HOME}/.config/libvirt/libvirt.conf"
     _run_recipe "toggle-vms.sh" MOCK_VMS_INSTALLED=1
     [ "$status" -eq 0 ]
-    ! grep -q "uri_default" "${HOME}/.config/libvirt/libvirt.conf"
+    run ! grep -q "uri_default" "${HOME}/.config/libvirt/libvirt.conf"
     grep -q "keep_me" "${HOME}/.config/libvirt/libvirt.conf"
 }
 
@@ -302,8 +304,8 @@ MOCK
     _run_sb_key
     [ "$status" -eq 0 ]
     [[ "$output" == *"== Kernel Signature =="* ]]
-    ! grep -q "sbverify" "${COMMAND_LOG}"
     [[ "$output" != *"sbverify not available"* ]]
+    run ! grep -q "sbverify" "${COMMAND_LOG}"
 }
 
 # --- gated Secure Boot helpers -------------------------------------------
