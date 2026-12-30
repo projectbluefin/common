@@ -12,8 +12,8 @@ pre-commit run --all-files  # docs/config hygiene; CI runs shellcheck separately
 ```
 
 `just check-brewfiles` is a separate networked check against real Homebrew
-metadata. It syncs/trusts taps declared by the shared Brewfiles, but does not
-install formulae or casks. Use a disposable Homebrew environment when testing
+metadata, Flathub and FlatPark. It reads the shared, Bluefin and OEM Brewfiles,
+syncs/trusts their declared taps, but does not install formulae or casks. Use a disposable Homebrew environment when testing
 it locally. Its offline regression suite is `bats tests/test_validate_brewfiles.bats`.
 
 ## What Must Be Tested
