@@ -136,7 +136,7 @@ the release archive for the build's `TARGETARCH` with the release's
 archive against its `checksums.txt` line with `sha256sum -c`, and installs
 `/usr/bin/chairlift-helper` (0755), its PolicyKit policy
 `/usr/share/polkit-1/actions/io.projectbluefin.chairlift.ublue.policy`, and the
-three `io.projectbluefin.chairlift.{livery,updates,firstrun}.gschema.xml`
+four `io.projectbluefin.chairlift.{livery,updates,firstrun,printers}.gschema.xml`
 schemas under `/usr/share/glib-2.0/schemas/` (0644). Downstream images need no
 ChairLift pin of their own; the composed image must run
 `glib-compile-schemas /usr/share/glib-2.0/schemas` after overlaying the shared
