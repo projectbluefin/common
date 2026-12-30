@@ -70,15 +70,17 @@ Brewfiles.
    `ublue-os/tap/chairlift` cask to the rebranded
    `projectbluefin/tap/chairlift` if the rebranded cask is in a managed
    Brewfile and a non-`projectbluefin/tap` chairlift receipt is installed (see
-   the ChairLift lifecycle and config ownership section below). A failed
-   uninstall exits 1 before any state is written; a successful migration is a
+   the ChairLift lifecycle and config ownership section below). The step 5
+   snapshot is taken and persisted before the uninstall, without the legacy
+   cask, so a run that stops anywhere after it is resumed. A failed
+   uninstall exits 1 before the state file is written; a successful migration is a
    no-op on subsequent runs because the installed cask now matches
    `projectbluefin/tap`.
 3. Hash all `preinstall.d/*.Brewfile` files combined.
 4. Compare to stored hash. **Identical → fast exit**, nothing touched —
-   unless step 2 just migrated, in which case continue to step 5 so the
-   rebranded cask gets installed.
-5. **Different:** snapshot installed formulae and casks, then run
+   unless step 2 just migrated, or an unfinished run left a pending record for
+   the same hash. In both cases continue to step 5 so the bundle runs.
+5. **Different, or continued from step 4:** snapshot installed formulae and casks, then run
    `brew bundle --file=` on each Brewfile (idempotent). A declaration already
    installed in the snapshot remains user-owned unless it was already present
    in the previous managed state. A new declaration absent from the snapshot
@@ -161,6 +163,9 @@ hash. Only `frostyard/tap` is untapped, and only after every bundle succeeds;
 `ublue-os/tap` stays for other Brewfiles. If a bundle fails and no chairlift
 is installed afterwards, the legacy cask is reinstalled from its still-present
 tap before exit 1, so the next login's gate sees it and retries the migration.
+If that reinstall fails too, or the run is killed after the uninstall, the
+pending inventory written before the uninstall makes the next login run the
+bundle again, even with an unchanged hash.
 Detection must read *installed* state only (`brew info --json=v2 --installed`,
 which enumerates the Caskroom and resolves each entry from its own installed
 caskfile): once several taps are present, the bare token `chairlift` is

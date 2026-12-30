@@ -111,6 +111,59 @@ if [[ "${tap_failed}" -ne 0 ]]; then
     exit 1
 fi
 
+# Hash all Brewfiles combined; compared with the stored and pending hashes below.
+current_hash=$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)
+stored_hash=$(jq -r '.hash // ""' "${STATE_FILE}" 2>/dev/null || echo "")
+pending_hash=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
+
+# Snapshot installed names before brew bundle. A declaration that was already
+# installed at this point belongs to the user unless the previous state file
+# already says Bluefin managed it. If either inventory query fails, stop before
+# bundling so an incomplete snapshot cannot adopt user-owned software.
+#
+# Called before anything is uninstalled or bundled, so an interrupted run always
+# leaves a pending record behind for the next one to resume from.
+record_inventory() {
+    installed_packages_before=$(brew list --formula) || {
+        echo "brew-preinstall: error: could not snapshot installed formulae; state unchanged, will retry"
+        exit 1
+    }
+    installed_casks_before=$(brew list --cask) || {
+        echo "brew-preinstall: error: could not snapshot installed casks; state unchanged, will retry"
+        exit 1
+    }
+
+    # The legacy ChairLift about to be migrated is replaced by Bluefin's own
+    # cask, so it must not make that cask look like pre-existing user software.
+    if [[ "${1:-}" == --migrating-chairlift ]]; then
+        installed_casks_before=$(sed -E '\#(^|/)chairlift$#d' <<< "${installed_casks_before}")
+    fi
+
+    # A previous run for these same Brewfiles may have failed after brew bundle
+    # already installed part of the set. Its pre-bundle inventory is recorded
+    # alongside the state file, so reuse it instead of the snapshot just taken:
+    # otherwise the retry sees its own partial installs as pre-existing and
+    # permanently marks them user-owned, excluding them from the removal
+    # lifecycle. The record is keyed by the Brewfile hash and cleared once a run
+    # completes; a stale, missing or unreadable record falls back to the fresh
+    # snapshot, which can only widen user ownership, never narrow it.
+    if [[ -n "${pending_hash}" && "${pending_hash}" == "${current_hash}" ]]; then
+        echo "brew-preinstall: reusing pre-bundle inventory from an interrupted run"
+        installed_packages_before=$(jq -r '.packages[]? // empty' "${PENDING_FILE}" 2>/dev/null || true)
+        installed_casks_before=$(jq -r '.casks[]? // empty' "${PENDING_FILE}" 2>/dev/null || true)
+    else
+        pending_packages_json=$(echo "${installed_packages_before}" | jq -R . | jq -s 'map(select(length > 0))')
+        pending_casks_json=$(echo "${installed_casks_before}" | jq -R . | jq -s 'map(select(length > 0))')
+        mkdir -p "$(dirname "${PENDING_FILE}")"
+        jq -n \
+            --arg hash "${current_hash}" \
+            --argjson packages "${pending_packages_json}" \
+            --argjson casks "${pending_casks_json}" \
+            '{"hash": $hash, "packages": $packages, "casks": $casks}' > "${PENDING_FILE}.tmp"
+        mv -f "${PENDING_FILE}.tmp" "${PENDING_FILE}"
+    fi
+}
+
 # Migrate chairlift installed from a legacy tap (frostyard/tap, ublue-os/tap)
 # before the content-addressed check. Homebrew's cask_installed? matches on
 # the un-namespaced token ("chairlift") and skips upgrade across different
@@ -204,6 +257,9 @@ if [[ -n "${installed_chairlift_json}" ]]; then
         if [[ "${legacy_chairlift_token}" == frostyard/tap/chairlift ]]; then
             frostyard_tapped=1
         fi
+        # Record the run as pending before removing anything: if it stops at any
+        # later point, the next run bundles again despite an unchanged hash.
+        record_inventory --migrating-chairlift
         if brew uninstall --cask "${legacy_chairlift_token}"; then
             # Migration changed the installed set, so the content-addressed
             # check below cannot be a no-op: brew bundle must still run to
@@ -214,10 +270,9 @@ if [[ -n "${installed_chairlift_json}" ]]; then
             #
             # Save the uninstalled cask's fully-qualified token so a failed
             # brew bundle below can restore the legacy install before
-            # exiting. Without this rollback the migration gate on the
-            # next boot sees no ChairLift installed, skips migration, and
-            # the unchanged-hash early-exit strands the user with no
-            # ChairLift binary at all (regression reviewed on #1422).
+            # exiting. The pending record already guarantees a retry; the
+            # restore keeps a working ChairLift installed until then
+            # (regression reviewed on #1422).
             chairlift_legacy_token="${legacy_chairlift_token}"
             chairlift_legacy_tap_was_present="${frostyard_tapped}"
             chairlift_just_migrated=1
@@ -231,14 +286,15 @@ if [[ -n "${installed_chairlift_json}" ]]; then
     fi
 fi
 
-# Content-addressed check: hash all Brewfiles combined.
+# Content-addressed check against the combined Brewfile hash.
 # If unchanged, nothing else to do — fast exit without touching bundle —
-# except when migration above changed the installed set; in that case the
-# Brewfile's cask still needs installing and the run must reach brew bundle.
-current_hash=$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)
-stored_hash=$(jq -r '.hash // ""' "${STATE_FILE}" 2>/dev/null || echo "")
-
-if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 ]]; then
+# except when migration above changed the installed set, or when an earlier run
+# for these Brewfiles left its pending record behind. That run may have removed
+# the legacy ChairLift and then failed both to bundle and to restore it, so the
+# migration gate no longer sees it. In both cases the Brewfile's cask still
+# needs installing and the run must reach brew bundle.
+if [[ "${current_hash}" == "${stored_hash}" && "${chairlift_just_migrated:-0}" -ne 1 \
+    && "${pending_hash}" != "${current_hash}" ]]; then
     echo "brew-preinstall: Brewfiles unchanged (${current_hash:0:12}...), nothing to do"
     exit 0
 fi
@@ -248,42 +304,9 @@ if [[ "${current_hash}" != "${stored_hash}" ]]; then
 fi
 bundle_failed=0
 
-# Snapshot installed names before brew bundle. A declaration that was already
-# installed at this point belongs to the user unless the previous state file
-# already says Bluefin managed it. If either inventory query fails, stop before
-# bundling so an incomplete snapshot cannot adopt user-owned software.
-installed_packages_before=$(brew list --formula) || {
-    echo "brew-preinstall: error: could not snapshot installed formulae; state unchanged, will retry"
-    exit 1
-}
-installed_casks_before=$(brew list --cask) || {
-    echo "brew-preinstall: error: could not snapshot installed casks; state unchanged, will retry"
-    exit 1
-}
-
-# A previous run for these same Brewfiles may have failed after brew bundle
-# already installed part of the set. Its pre-bundle inventory is recorded
-# alongside the state file, so reuse it instead of the snapshot just taken:
-# otherwise the retry sees its own partial installs as pre-existing and
-# permanently marks them user-owned, excluding them from the removal
-# lifecycle. The record is keyed by the Brewfile hash and cleared once a run
-# completes; a stale, missing or unreadable record falls back to the fresh
-# snapshot, which can only widen user ownership, never narrow it.
-pending_hash=$(jq -r '.hash // ""' "${PENDING_FILE}" 2>/dev/null || echo "")
-if [[ -n "${pending_hash}" && "${pending_hash}" == "${current_hash}" ]]; then
-    echo "brew-preinstall: reusing pre-bundle inventory from an interrupted run"
-    installed_packages_before=$(jq -r '.packages[]? // empty' "${PENDING_FILE}" 2>/dev/null || true)
-    installed_casks_before=$(jq -r '.casks[]? // empty' "${PENDING_FILE}" 2>/dev/null || true)
-else
-    pending_packages_json=$(echo "${installed_packages_before}" | jq -R . | jq -s 'map(select(length > 0))')
-    pending_casks_json=$(echo "${installed_casks_before}" | jq -R . | jq -s 'map(select(length > 0))')
-    mkdir -p "$(dirname "${PENDING_FILE}")"
-    jq -n \
-        --arg hash "${current_hash}" \
-        --argjson packages "${pending_packages_json}" \
-        --argjson casks "${pending_casks_json}" \
-        '{"hash": $hash, "packages": $packages, "casks": $casks}' > "${PENDING_FILE}.tmp"
-    mv -f "${PENDING_FILE}.tmp" "${PENDING_FILE}"
+# Migration above already recorded the inventory before its uninstall.
+if [[ "${chairlift_just_migrated:-0}" -ne 1 ]]; then
+    record_inventory
 fi
 
 # Install all packages declared in Brewfiles (brew bundle is idempotent).
@@ -311,11 +334,10 @@ done
 
 if [[ "${bundle_failed}" -ne 0 ]]; then
     # Migration removed the legacy ChairLift before brew bundle ran. If no
-    # chairlift is installed now (the rebranded cask's bundle failed), the
-    # migration gate on the next boot has nothing to see and an unchanged
-    # Brewfile hash takes the early-exit, stranding the user without one.
-    # Reinstall the legacy cask so the user has a working binary and the
-    # next boot retries the migration. frostyard/tap is still tapped here:
+    # chairlift is installed now (the rebranded cask's bundle failed),
+    # reinstall the legacy cask so the user keeps a working app until the
+    # retry, which the pending record guarantees even if this reinstall
+    # fails. frostyard/tap is still tapped here:
     # the untap below is deferred until bundle succeeds. Skipped when the
     # rebranded cask did install and only an unrelated Brewfile failed.
     # Best-effort: a failed reinstall still exits 1, loudly.
