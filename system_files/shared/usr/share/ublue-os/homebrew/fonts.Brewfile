@@ -7,7 +7,10 @@ cask "font-comic-sans-ms"
 cask "font-impact"
 cask "colindean/fonts-nonfree/font-microsoft-aptos"
 cask "colindean/fonts-nonfree/font-microsoft-fluent"
-cask "colindean/fonts-nonfree/font-microsoft-office"
+# Carlito and Caladea have the same letter widths as Calibri and Cambria. The
+# Microsoft originals are only on the Internet Archive, which refuses downloads.
+cask "font-carlito"
+cask "font-caladea"
 
 # === Accessibility fonts ===
 # The Nerd Font release is used because the original OpenDyslexic cask's
