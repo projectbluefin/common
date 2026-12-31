@@ -57,7 +57,12 @@ case "$1" in
         [[ "$3" == "uupd.timer" && "${MOCK_HAS_UUPD_TIMER:-0}" == "1" ]] && exit 0 || exit 1
         ;;
     is-active)
-        [[ "${3:-$2}" == "${MOCK_ACTIVE_SERVICE:-}" ]] && exit 0 || exit 1
+        # Like systemd: print the state (unless --quiet), exit 0 only when
+        # active or reloading, else 3. A running oneshot is "activating".
+        state="inactive"
+        [[ "${3:-$2}" == "${MOCK_ACTIVE_SERVICE:-}" ]] && state="${MOCK_SERVICE_STATE:-activating}"
+        [[ "$2" == "--quiet" ]] || echo "${state}"
+        [[ "${state}" == "active" || "${state}" == "reloading" ]] && exit 0 || exit 3
         ;;
     is-enabled)
         [[ "${3:-$2}" == "${MOCK_ENABLED_TIMER:-}" ]] && exit 0 || exit 1
@@ -178,6 +183,7 @@ _run() {
         MOCK_BOOTC_OUTPUT="${MOCK_BOOTC_OUTPUT:-}" \
         MOCK_HAS_UUPD_TIMER="${MOCK_HAS_UUPD_TIMER:-0}" \
         MOCK_ACTIVE_SERVICE="${MOCK_ACTIVE_SERVICE:-}" \
+        MOCK_SERVICE_STATE="${MOCK_SERVICE_STATE:-activating}" \
         MOCK_ENABLED_TIMER="${MOCK_ENABLED_TIMER:-}" \
         MOCK_FLATPAK_REMOTES="${MOCK_FLATPAK_REMOTES:-}" \
         MOCK_GUM_CHOICE="${MOCK_GUM_CHOICE:-}" \
@@ -190,20 +196,26 @@ _run() {
 @test "update: uses uupd.service when uupd.timer is present" {
     MOCK_HAS_UUPD_TIMER=1 _run "${UPDATE_SCRIPT}"
     [ "${status}" -eq 0 ]
-    grep -qF "systemctl is-active --quiet uupd.service" "${COMMAND_LOG}"
+    grep -qF "systemctl is-active uupd.service" "${COMMAND_LOG}"
 }
 
 @test "update: falls back to rpm-ostreed-automatic.service when uupd.timer absent" {
     _run "${UPDATE_SCRIPT}"
     [ "${status}" -eq 0 ]
-    grep -qF "systemctl is-active --quiet rpm-ostreed-automatic.service" "${COMMAND_LOG}"
+    grep -qF "systemctl is-active rpm-ostreed-automatic.service" "${COMMAND_LOG}"
 }
 
-@test "update: exits early when update service is active" {
+@test "update: exits early when a oneshot update service is running (activating)" {
     MOCK_HAS_UUPD_TIMER=1 MOCK_ACTIVE_SERVICE="uupd.service" _run "${UPDATE_SCRIPT}"
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"automatic updates are currently running"* ]]
     ! grep -qF "bootc upgrade" "${COMMAND_LOG}"
+}
+
+@test "update: a failed update service does not block the update" {
+    MOCK_HAS_UUPD_TIMER=1 MOCK_ACTIVE_SERVICE="uupd.service" MOCK_SERVICE_STATE="failed" _run "${UPDATE_SCRIPT}"
+    [ "${status}" -eq 0 ]
+    grep -qF "sudo bootc upgrade" "${COMMAND_LOG}"
 }
 
 @test "update: runs bootc upgrade when no layered packages are present" {
