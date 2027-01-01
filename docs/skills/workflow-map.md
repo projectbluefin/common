@@ -28,7 +28,7 @@ triggers, runner versions, permissions, and dependency pins.
 | [validate.yml](../../.github/workflows/validate.yml) | Just syntax, shellcheck, submodule drift, image references, dconf parity, pre-commit |
 | [unit-tests.yml](../../.github/workflows/unit-tests.yml) | All Python and Bats suites; Bazaar coverage gate |
 | [validate-brewfiles.yaml](../../.github/workflows/validate-brewfiles.yaml) | Networked Homebrew, Flathub and FlatPark validation |
-| [validate-chairlift-config.yaml](../../.github/workflows/validate-chairlift-config.yaml) | ChairLift config against the schema selected by its release pin |
+| [validate-chairlift-config.yaml](../../.github/workflows/validate-chairlift-config.yaml) | ChairLift config against the schema selected by its release pin, and checks that the pin matches the `projectbluefin/homebrew-tap` cask |
 | [build.yml](../../.github/workflows/build.yml) | Per-architecture layer builds, publication, multi-arch manifest, signing and attestations |
 | [pr-e2e.yml](../../.github/workflows/pr-e2e.yml) | Compose the candidate layer into a downstream test image before merge; reusable via `workflow_call` |
 | [e2e.yml](../../.github/workflows/e2e.yml) | Advisory post-merge common suite on merged commit composed onto `dakota:testing` via `pr-e2e.yml`; failure reporting |
