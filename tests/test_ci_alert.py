@@ -3,6 +3,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
@@ -38,6 +39,55 @@ def test_manual_success_can_close_only_main_alerts():
 def test_e2e_recovery_checks_current_main():
     step = workflow("e2e.yml")["jobs"]["report-failure"]["steps"][0]
     check_recovery(step["run"])
+
+
+def report_runs(result, run_cancelled, ref="refs/heads/main"):
+    """Evaluate the E2E alert job's `if` for one outcome of the e2e job."""
+    condition = " ".join(workflow("e2e.yml")["jobs"]["report-failure"]["if"].split())
+    for old, new in [
+        ("always()", "True"),
+        ("!cancelled()", str(not run_cancelled)),
+        ("needs.e2e.result", repr(result)),
+        ("github.ref", repr(ref)),
+        ("&&", "and"),
+        ("||", "or"),
+    ]:
+        condition = condition.replace(old, new)
+    return eval(condition, {"__builtins__": {}})
+
+
+# A job that hits its time limit ends as `cancelled`, and so does its run.
+@pytest.mark.parametrize("run_cancelled", [True, False])
+def test_e2e_reports_cancelled_or_timed_out_runs_on_main(run_cancelled):
+    assert report_runs("cancelled", run_cancelled)
+    assert not report_runs("cancelled", run_cancelled, ref="refs/heads/topic")
+
+
+@pytest.mark.parametrize(
+    "issues, expected",
+    [
+        ("[]", "issue create"),
+        ('[{"number":42,"title":"ci: post-merge E2E is failing on main"}]', "issue comment"),
+    ],
+)
+def test_e2e_cancelled_run_opens_or_updates_one_alert(issues, expected):
+    step = workflow("e2e.yml")["jobs"]["report-failure"]["steps"][0]
+    mock = """
+gh() {
+  case "$1 $2" in
+    "issue list") echo "$ISSUES" ;;
+    "issue create"|"issue comment"|"issue close") echo "called $1 $2" ;;
+    *) return 1 ;;
+  esac
+}
+"""
+    result = subprocess.run(
+        ["bash", "-c", mock + step["run"]], check=True, capture_output=True, text=True,
+        env=dict(os.environ, REPO="example/common", SHA="current", RUN_URL="run",
+                 RESULT="cancelled", ISSUES=issues),
+    )
+    calls = [line for line in result.stdout.splitlines() if line.startswith("called ")]
+    assert calls == [f"called {expected}"]
 
 
 def check_recovery(script):
