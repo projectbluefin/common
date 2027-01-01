@@ -935,6 +935,49 @@ BREWMOCK
     [[ "${pkgs}" == *"fd"* ]]
 }
 
+@test "brew-preinstall: failed cask uninstall keeps old state so removal is retried" {
+    echo 'brew "ripgrep"' > "${WORKDIR}/preinstall.d/system-cli.Brewfile"
+    mkdir -p "${WORKDIR}/.local/share/ublue-os"
+    printf '{"hash":"oldhash","packages":["ripgrep"],"casks":["oldapp"]}\n' \
+        > "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
+    sed -i '2i [[ "$*" == "uninstall --cask oldapp" ]] && exit 1' "${WORKDIR}/bin/brew"
+
+    run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"could not remove cask oldapp"* ]]
+    run jq -r '.hash, .casks[]' "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json"
+    [ "${output}" = $'oldhash\noldapp' ]
+}
+
+# The test below fails both inventory queries, so the cask one alone would
+# satisfy it. An empty formula list on its own would make ripgrep, which the
+# user installed, look managed and removable by a later OS update.
+@test "brew-preinstall: failed formula snapshot alone does not adopt user-owned formulae" {
+    echo 'brew "ripgrep"' > "${WORKDIR}/preinstall.d/system-cli.Brewfile"
+    sed -i '2i [[ "$*" == "list --formula" ]] && exit 1' "${WORKDIR}/bin/brew"
+
+    BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"could not snapshot installed formulae"* ]]
+    [ ! -e "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json" ]
+    [ ! -e "${WORKDIR}/.local/share/ublue-os/brew-preinstall-pending.json" ]
+    run grep "^brew bundle" "${WORKDIR}/brew.log"
+    [ "${status}" -eq 1 ]
+}
+
+@test "brew-preinstall: failed trust aborts before bundling and leaves state unstamped" {
+    printf 'tap "projectbluefin/tap"\ncask "chairlift"\n' \
+        > "${WORKDIR}/preinstall.d/chairlift.Brewfile"
+    sed -i '2i [[ "$1" == trust ]] && exit 1' "${WORKDIR}/bin/brew"
+
+    BREW_LOG="${WORKDIR}/brew.log" run bash "${PATCHED_SCRIPT}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"trusting projectbluefin/tap failed"* ]]
+    [ ! -e "${WORKDIR}/.local/share/ublue-os/brew-preinstall-state.json" ]
+    run grep "^brew bundle" "${WORKDIR}/brew.log"
+    [ "${status}" -eq 1 ]
+}
+
 @test "brew-preinstall: inventory failure aborts before bundle and state write" {
     echo 'brew "ripgrep"' > "${WORKDIR}/preinstall.d/system-cli.Brewfile"
     mkdir -p "${WORKDIR}/.local/share/ublue-os"
