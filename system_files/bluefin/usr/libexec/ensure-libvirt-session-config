@@ -6,4 +6,10 @@ CONFIG_FILE="${CONFIG_DIR}/libvirt.conf"
 SESSION_URI='uri_default = "qemu:///session"'
 
 mkdir -p "${CONFIG_DIR}"
-grep -qxF "${SESSION_URI}" "${CONFIG_FILE}" 2>/dev/null || echo "${SESSION_URI}" >> "${CONFIG_FILE}"
+if ! grep -qxF "${SESSION_URI}" "${CONFIG_FILE}" 2>/dev/null; then
+    # End an unterminated last line, or the setting would be glued onto it
+    if [ -n "$(tail -c1 "${CONFIG_FILE}" 2>/dev/null)" ]; then
+        echo >> "${CONFIG_FILE}"
+    fi
+    echo "${SESSION_URI}" >> "${CONFIG_FILE}"
+fi

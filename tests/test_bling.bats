@@ -125,6 +125,25 @@ teardown() {
     grep -qx "also-keep" "${HOME}/.bashrc"
 }
 
+@test "ublue-bling: a last line without a newline survives install and uninstall" {
+    export SHELL="/bin/bash"
+    printf 'export A=1\nexport EDITOR=vim' > "${HOME}/.bashrc"
+    bash "${BLING_SCRIPT}"
+    grep -qx "export EDITOR=vim" "${HOME}/.bashrc"
+    grep -qx "### bling.sh source start" "${HOME}/.bashrc"
+
+    bash "${BLING_SCRIPT}"
+    [ "$(cat "${HOME}/.bashrc")" = $'export A=1\nexport EDITOR=vim' ]
+}
+
+@test "ublue-bling: uninstall keeps a line an older install glued the block onto" {
+    export SHELL="/bin/bash"
+    printf 'export EDITOR=vim### bling.sh source start\nsource %s/bling.sh\n### bling.sh source end\nkeep-me\n' \
+        "${BLING_CLI_DIRECTORY}" > "${HOME}/.bashrc"
+    bash "${BLING_SCRIPT}"
+    [ "$(cat "${HOME}/.bashrc")" = $'export EDITOR=vim\nkeep-me' ]
+}
+
 # ---------------------------------------------------------------------------
 # Decline / cancel
 # ---------------------------------------------------------------------------

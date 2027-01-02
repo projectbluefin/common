@@ -27,3 +27,10 @@ teardown() {
     [ "${status}" -eq 0 ]
     [ "${output}" = "1" ]
 }
+
+@test "ensure-libvirt-session-config: keeps an existing last line without a newline" {
+    mkdir -p "${HOME}/.config/libvirt"
+    printf 'uri_aliases = []' > "${HOME}/.config/libvirt/libvirt.conf"
+    bash "${LIBVIRT_HELPER}"
+    [ "$(cat "${HOME}/.config/libvirt/libvirt.conf")" = $'uri_aliases = []\nuri_default = "qemu:///session"' ]
+}
