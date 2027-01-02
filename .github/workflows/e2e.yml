@@ -75,8 +75,8 @@ jobs:
           # Post-merge runs are frequent, so reuse one tracking issue rather
           # than filing a new one per merge.
           existing=$(gh issue list --repo "$REPO" --state open --limit 100 \
-            --json number,title \
-            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
+            --json number,title,author \
+            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t and .author.login == "app/github-actions")][0].number // empty')
 
           if [[ "$RESULT" == "success" ]]; then
             # A late success for an older commit must not close a newer alert.
