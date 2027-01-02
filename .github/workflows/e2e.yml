@@ -47,18 +47,25 @@ jobs:
   # tab; it went unnoticed for four days in July 2026. This reports, it does
   # not block.
   report-failure:
-    name: "Report E2E failure"
+    name: Update E2E alert
     needs: [e2e]
-    if: failure()
+    # always(), not !cancelled(): a job that hits its time limit ends as
+    # `cancelled`, and so does its run, so a hung suite must still be reported.
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (needs.e2e.result == 'failure' || needs.e2e.result == 'cancelled' ||
+       needs.e2e.result == 'success')
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Open or update the tracking issue
+      - name: Open, update or close the tracking issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO: ${{ github.repository }}
+          RESULT: ${{ needs.e2e.result }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -71,9 +78,23 @@ jobs:
             --json number,title \
             | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
 
+          if [[ "$RESULT" == "success" ]]; then
+            # A late success for an older commit must not close a newer alert.
+            if [[ -n "$existing" ]]; then
+              head_sha=$(gh api "repos/$REPO/commits/main" --jq .sha)
+              if [[ "$SHA" == "$head_sha" ]]; then
+                gh issue close "$existing" --repo "$REPO" \
+                  --comment "E2E is green on main again: $RUN_URL"
+              fi
+            fi
+            exit 0
+          fi
+
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --repo "$REPO" \
               --body "Still failing on \`${SHA:0:7}\` — ${RUN_URL}
+
+          E2E result: \`${RESULT}\` (\`cancelled\` includes runs that hit their time limit).
 
           ## Maintainer
           - Open the failed composed-suite job and logs at ${RUN_URL}.
@@ -86,7 +107,9 @@ jobs:
           else
             gh issue create --repo "$REPO" --title "$TITLE" \
               --label needs-human,kind/bug --body \
-          "Post-merge E2E failed on \`${SHA:0:7}\`.
+          "Post-merge E2E did not pass on \`${SHA:0:7}\`.
+
+          E2E result: \`${RESULT}\` (\`cancelled\` includes runs that hit their time limit).
 
           Run: ${RUN_URL}
 
