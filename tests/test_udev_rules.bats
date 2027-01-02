@@ -3,8 +3,9 @@
 #
 # Covers issue #1503: 92-viia.rules (now 70-viia.rules) matched every hidraw node and set
 # MODE="0666", so any local uid could read raw keystrokes or drive FIDO keys.
-# A device rule that grants a world-accessible mode must be scoped to a
-# vendor/product; unscoped rules may only add the seat-local uaccess tag.
+# Issue #1981: a vendor filter does not make a world-accessible mode safe
+# (50-zsa.rules exposed keystrokes that way), so no rule may set one. Rules
+# grant access with the seat-local uaccess tag instead.
 #
 # Run: bats tests/test_udev_rules.bats
 
@@ -68,18 +69,36 @@ _rule_lines() {
     fi
 }
 
-@test "no rule grants a world-accessible mode without a vendor or product filter" {
+@test "no rule grants a world-accessible mode" {
     local offenders=""
     local f line
     for f in "${RULES_DIR}"/*.rules; do
         while IFS= read -r line; do
-            [[ "$line" =~ MODE:?=\"0?[0-7][0-7][1-7]\" ]] || continue
-            [[ "$line" == *'idVendor'* || "$line" == *'idProduct'* || "$line" == *'KERNELS=='* ]] && continue
+            [[ "$line" =~ MODE[[:space:]]*:?=[[:space:]]*\"[0-7]*[1-7]\" ]] || continue
             offenders+="$(basename "$f"): ${line}"$'\n'
         done < <(_rule_lines "$f")
     done
     if [ -n "$offenders" ]; then
-        echo "world-accessible rules without a device filter:"
+        echo "world-accessible rules (use TAG+=\"uaccess\" instead):"
+        echo "$offenders"
+        return 1
+    fi
+}
+
+# SUBSYSTEMS, KERNELS and ATTRS also match a node's parents, so on their own they
+# would hand out every node below a USB device, including /dev/input/event*.
+@test "uaccess rules match the node's own subsystem or kernel name" {
+    local offenders=""
+    local f line
+    for f in "${RULES_DIR}"/*.rules; do
+        while IFS= read -r line; do
+            [[ "$line" == *'TAG+="uaccess"'* ]] || continue
+            [[ "$line" == *'SUBSYSTEM=="'* || "$line" == *'KERNEL=="'* ]] && continue
+            offenders+="$(basename "$f"): ${line}"$'\n'
+        done < <(_rule_lines "$f")
+    done
+    if [ -n "$offenders" ]; then
+        echo "uaccess rules that only match on a parent device:"
         echo "$offenders"
         return 1
     fi
