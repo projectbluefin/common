@@ -300,6 +300,7 @@ members and installs them into `/out/shared`:
 | `/usr/share/glib-2.0/schemas/io.projectbluefin.chairlift.livery.gschema.xml` | 0644 | `data/io.projectbluefin.chairlift.livery.gschema.xml` |
 | `/usr/share/glib-2.0/schemas/io.projectbluefin.chairlift.updates.gschema.xml` | 0644 | `data/io.projectbluefin.chairlift.updates.gschema.xml` |
 | `/usr/share/glib-2.0/schemas/io.projectbluefin.chairlift.firstrun.gschema.xml` | 0644 | `data/io.projectbluefin.chairlift.firstrun.gschema.xml` |
+| `/usr/share/glib-2.0/schemas/io.projectbluefin.chairlift.printers.gschema.xml` | 0644 | `data/io.projectbluefin.chairlift.printers.gschema.xml` |
 
 The build fails on a bad or foreign signature (including one made for a
 different tag), a checksum mismatch, a `checksums.txt` without exactly one
