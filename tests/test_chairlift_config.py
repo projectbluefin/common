@@ -17,6 +17,7 @@ persistent configuration-error toast. So a typo in this config is not a
 cosmetic defect; it ships an empty app to every user.
 """
 
+import http.client
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 import io
@@ -1228,3 +1229,49 @@ def test_validator_retries_connection_reset_during_read(monkeypatch):
     monkeypatch.setattr("time.sleep", lambda _: None)
 
     assert validator._fetch("https://example.invalid/x") == "ok"
+
+
+class _CutOffResponse(io.BytesIO):
+    """A response whose server closes before sending the whole body."""
+
+    def read(self):
+        raise http.client.IncompleteRead(b"parti", 95)
+
+
+def test_validator_retries_download_cut_off_partway(monkeypatch):
+    validator = _load_validator()
+    responses = iter([_CutOffResponse(), io.BytesIO(b"ok")])
+    monkeypatch.setattr(
+        validator.urllib.request, "urlopen", lambda url, timeout: next(responses)
+    )
+    monkeypatch.setattr("time.sleep", lambda _: None)
+
+    assert validator._fetch("https://example.invalid/x") == "ok"
+
+
+@pytest.mark.parametrize(
+    "cut_off_url,message",
+    [
+        ("CASK_URL", "could not read ChairLift cask version"),
+        ("UPSTREAM_CONFIG_URL", "could not read upstream ChairLift schema"),
+    ],
+)
+def test_validator_reports_download_that_stays_cut_off(
+    monkeypatch, capsys, cut_off_url, message
+):
+    validator = _load_validator()
+    cut_off = getattr(validator, cut_off_url)
+    calls = []
+
+    def fake_urlopen(url, timeout):
+        if url == cut_off:
+            calls.append(url)
+            return _CutOffResponse()
+        return io.BytesIO(b'version "1.0.0"\n')
+
+    monkeypatch.setattr(validator.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+
+    assert validator.main() == 1
+    assert len(calls) == validator.FETCH_ATTEMPTS
+    assert message in capsys.readouterr().out
