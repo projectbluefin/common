@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+# Serialize uupd's Homebrew calls against Control Center (projectbluefin/dakota#2267).
+# Lock outside var/homebrew/locks so `brew cleanup` never unlinks the inode.
+BREW_PREFIX="${BLUEFIN_BREW_PREFIX:-/home/linuxbrew/.linuxbrew}"
+mkdir -p "${BREW_PREFIX}/var"
+exec /usr/bin/flock "${BREW_PREFIX}/var/bluefin-brew.lock" "${BREW_PREFIX}/bin/brew" "$@"

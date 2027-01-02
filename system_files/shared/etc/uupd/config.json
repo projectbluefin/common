@@ -9,6 +9,9 @@
         }
     },
     "modules": {
+        "brew": {
+            "path": "/usr/libexec/bluefin-brew-locked"
+        },
         "distrobox": {
             "disable": true
         }
