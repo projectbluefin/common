@@ -1270,4 +1270,5 @@ def test_validator_reports_persistent_connection_failure(
 
     assert validator.main() == 1
     assert len(calls) == validator.FETCH_ATTEMPTS
-    assert "could not read upstream ChairLift schema" in capsys.readouterr().out
+    # The cask pin is the first download, so it is the one that gives up.
+    assert "could not read ChairLift cask version" in capsys.readouterr().out

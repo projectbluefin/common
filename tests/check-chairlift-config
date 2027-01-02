@@ -155,7 +155,7 @@ def main() -> int:
 
     try:
         cask_ref = fetch_cask_ref()
-    except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError) as err:
+    except (OSError, http.client.HTTPException, ValueError) as err:
         print(f"✗ could not read ChairLift cask version from {CASK_URL}: {err}")
         return 1
 
