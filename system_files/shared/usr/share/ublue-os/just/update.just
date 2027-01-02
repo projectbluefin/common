@@ -10,10 +10,13 @@ update:
     else
         SERVICE="rpm-ostreed-automatic.service"
     fi
-    if systemctl is-active --quiet "$SERVICE"; then
-        echo "automatic updates are currently running, use \`journalctl -fexu $SERVICE\` to see logs"
-        exit 1
-    fi
+    # Both services are Type=oneshot: while running they report "activating", not "active".
+    case "$(systemctl is-active "$SERVICE")" in
+        active|activating|reloading)
+            echo "automatic updates are currently running, use \`journalctl -fexu $SERVICE\` to see logs"
+            exit 1
+            ;;
+    esac
     if rpm-ostree status --booted 2>/dev/null | grep -q "Layered packages:"; then
         echo "Status: Layered Packages Detected"
         echo "Run an \`rpm-ostree reset\` and try again. This removes the Zero Maintenance guarantee, take appropriate precautions!"
