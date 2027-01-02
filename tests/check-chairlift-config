@@ -40,6 +40,7 @@ validator, plus a weekly cron and workflow_dispatch to catch upstream and
 cask drift between commits (with ci-alert.yml alerting on main failures).
 """
 
+import http.client
 from pathlib import Path
 import re
 import sys
@@ -65,6 +66,15 @@ CASK_URL = (
     "Casks/chairlift.rb"
 )
 FETCH_ATTEMPTS = 5
+#: urllib wraps only errors from sending the request in URLError. Errors while
+#: reading the body arrive unwrapped: a download cut off partway raises
+#: http.client.IncompleteRead, an HTTPException that is not an OSError.
+FETCH_ERRORS = (
+    urllib.error.URLError,
+    http.client.HTTPException,
+    ConnectionError,
+    TimeoutError,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUR_CONFIG = ROOT / "system_files/shared/usr/share/chairlift/config.yml"
@@ -86,7 +96,7 @@ def _fetch(url: str) -> str:
         try:
             with urllib.request.urlopen(url, timeout=30) as response:
                 return response.read().decode("utf-8")
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
+        except FETCH_ERRORS as err:
             # A 404 means the pinned tag or path is wrong, so retrying only
             # wastes time. Server errors and dropped connections often pass.
             if isinstance(err, urllib.error.HTTPError):
@@ -152,14 +162,14 @@ def main() -> int:
 
     try:
         cask_ref = fetch_cask_ref()
-    except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError) as err:
+    except (*FETCH_ERRORS, ValueError) as err:
         print(f"✗ could not read ChairLift cask version from {CASK_URL}: {err}")
         return 1
 
     try:
         upstream = fetch_upstream_schema()
         group_fields, action_fields = fetch_upstream_fields()
-    except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError, yaml.YAMLError) as err:
+    except (*FETCH_ERRORS, ValueError, yaml.YAMLError) as err:
         print(f"✗ could not read upstream ChairLift schema at {CHAIRLIFT_SCHEMA_REF}: {err}")
         return 1
 
