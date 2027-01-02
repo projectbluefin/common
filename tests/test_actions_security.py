@@ -23,6 +23,12 @@ def test_repo_workflows_conform_to_security_baseline():
     assert "0 error(s)" in result.stdout
 
 
+def test_copilot_setup_workflow_is_in_scanned_directory():
+    """The Copilot setup workflow must live where the security scan discovers workflows."""
+    assert (WORKFLOWS_DIR / "copilot-setup-steps.yml").is_file()
+    assert not (ROOT / ".github/copilot-setup-steps.yml").exists()
+
+
 def test_actions_security_doc_exists_and_covers_required_pillars():
     """ACTIONS-SECURITY.md must exist and document the four core pillars."""
     assert DOC.exists(), "ACTIONS-SECURITY.md must exist at repo root"

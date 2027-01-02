@@ -134,9 +134,9 @@ compulsory split, or generated-copy update.
 
 ## References
 
-| File | Description |
-|---|---|
-| [ACTIONS-SECURITY.md](../../../ACTIONS-SECURITY.md) | Organization GitHub Actions security baseline (top-level `permissions: {}`, SHA pinning, `pull_request_target` scoping, checksum verification). |
-| [references/sha-pinning.md](references/sha-pinning.md) | Full SHA pinning policy, how to find/update SHAs, internal refs, Floating-tag guard regex and exemptions, Renovate vs pre-commit. |
-| [references/pre-commit-conventions.md](references/pre-commit-conventions.md) | Auto-fix handling, attribution, and the shipped agent bundle. |
-| [references/renovate-and-tools.md](references/renovate-and-tools.md) | Renovate OCI digest tracking, Renovate Actions coverage outside `.github/workflows`, fork processing in the org runner, Trivy scan-image archive input, multi-arch build matrix, Shellcheck in validate.yml, Renovate versioned-binary tracking. |
+|                                                                         File |                                                                                                                                                                                                                                         Description |
+|-----------------------------------------------------------------------------:|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+|                          [ACTIONS-SECURITY.md](../../../ACTIONS-SECURITY.md) |                                                                                                     Organization GitHub Actions security baseline (top-level `permissions: {}`, SHA pinning, `pull_request_target` scoping, checksum verification). |
+|                       [references/sha-pinning.md](references/sha-pinning.md) |                                                                                                                   Full SHA pinning policy, how to find/update SHAs, internal refs, Floating-tag guard regex and exemptions, Renovate vs pre-commit. |
+| [references/pre-commit-conventions.md](references/pre-commit-conventions.md) |                                                                                                                                                                                       Auto-fix handling, attribution, and the shipped agent bundle. |
+|         [references/renovate-and-tools.md](references/renovate-and-tools.md) | Renovate OCI digest tracking, Renovate Actions coverage for the Copilot setup workflow, fork processing in the org runner, Trivy scan-image archive input, multi-arch build matrix, Shellcheck in validate.yml, Renovate versioned-binary tracking. |
