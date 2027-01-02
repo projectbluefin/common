@@ -67,7 +67,8 @@ def test_e2e_reports_cancelled_or_timed_out_runs_on_main(run_cancelled):
     "issues, expected",
     [
         ("[]", "issue create"),
-        ('[{"number":42,"title":"ci: post-merge E2E is failing on main"}]', "issue comment"),
+        ('[{"number":42,"title":"ci: post-merge E2E is failing on main","author":{"login":"app/github-actions"}}]', "issue comment"),
+        ('[{"number":9,"title":"ci: post-merge E2E is failing on main","author":{"login":"stranger"}}]', "issue create"),
     ],
 )
 def test_e2e_cancelled_run_opens_or_updates_one_alert(issues, expected):
@@ -94,7 +95,7 @@ def check_recovery(script):
     mock = """
 gh() {
   case "$1 $2" in
-    "issue list") echo '[{"number":42,"title":"ci: post-merge E2E is failing on main"}]' ;;
+    "issue list") echo '[{"number":42,"title":"ci: post-merge E2E is failing on main","author":{"login":"app/github-actions"}}]' ;;
     "api repos/example/common/commits/main") echo current ;;
     "issue view") echo OPEN ;;
     "issue close") echo "closed $3" ;;
