@@ -17,6 +17,7 @@ persistent configuration-error toast. So a typo in this config is not a
 cosmetic defect; it ships an empty app to every user.
 """
 
+import http.client
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 import io
@@ -1212,3 +1213,61 @@ def test_validator_retries_only_transient_fetch_errors(
         with pytest.raises(urllib.error.HTTPError):
             validator._fetch("https://example.invalid/x")
     assert len(calls) == expected_calls
+
+
+class _BrokenBody(io.BytesIO):
+    """A response whose connection fails while the body is being read."""
+
+    def __init__(self, error):
+        super().__init__()
+        self._error = error
+
+    def read(self, *args):
+        raise self._error
+
+
+DROPPED_CONNECTIONS = [
+    ("open", http.client.RemoteDisconnected("closed without response")),
+    ("open", ConnectionResetError("reset by peer")),
+    ("open", urllib.error.URLError("unreachable")),
+    ("read", http.client.IncompleteRead(b"partial", 10)),
+    ("read", ConnectionResetError("reset by peer")),
+    ("read", TimeoutError("timed out")),
+]
+
+
+def _drop_connections(monkeypatch, validator, stage, error, failures):
+    calls = []
+
+    def fake_urlopen(url, timeout):
+        calls.append(url)
+        if len(calls) > failures:
+            return io.BytesIO(b"ok")
+        if stage == "open":
+            raise error
+        return _BrokenBody(error)
+
+    monkeypatch.setattr(validator.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(validator.time, "sleep", lambda _: None)
+    return calls
+
+
+@pytest.mark.parametrize("stage,error", DROPPED_CONNECTIONS)
+def test_validator_retries_dropped_connections(monkeypatch, stage, error):
+    validator = _load_validator()
+    calls = _drop_connections(monkeypatch, validator, stage, error, failures=1)
+
+    assert validator._fetch("https://example.invalid/x") == "ok"
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("stage,error", DROPPED_CONNECTIONS)
+def test_validator_reports_persistent_connection_failure(
+    monkeypatch, capsys, stage, error
+):
+    validator = _load_validator()
+    calls = _drop_connections(monkeypatch, validator, stage, error, failures=99)
+
+    assert validator.main() == 1
+    assert len(calls) == validator.FETCH_ATTEMPTS
+    assert "could not read upstream ChairLift schema" in capsys.readouterr().out
