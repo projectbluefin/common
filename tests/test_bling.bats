@@ -3,6 +3,8 @@
 #
 # Run: bats tests/test_bling.bats
 
+bats_require_minimum_version 1.5.0
+
 BLING_SCRIPT="$BATS_TEST_DIRNAME/../system_files/shared/usr/bin/ublue-bling"
 WORKDIR=""
 
@@ -120,7 +122,7 @@ teardown() {
         "${BLING_CLI_DIRECTORY}" "${BLING_CLI_DIRECTORY}" > "${HOME}/.bashrc"
     run bash "${BLING_SCRIPT}"
     [ "${status}" -eq 0 ]
-    ! grep -qF "bling.sh" "${HOME}/.bashrc"
+    run ! grep -qF "bling.sh" "${HOME}/.bashrc"
     grep -qx "keep-me" "${HOME}/.bashrc"
     grep -qx "also-keep" "${HOME}/.bashrc"
 }

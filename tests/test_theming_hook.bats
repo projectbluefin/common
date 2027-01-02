@@ -3,6 +3,8 @@
 #
 # Run: bats tests/test_theming_hook.bats
 
+bats_require_minimum_version 1.5.0
+
 THEMING_HOOK="$BATS_TEST_DIRNAME/../system_files/shared/usr/share/ublue-os/user-setup.hooks.d/10-theming.sh"
 LIBSETUP_REAL="$BATS_TEST_DIRNAME/../system_files/shared/usr/lib/ublue/setup-services/libsetup.sh"
 
@@ -98,6 +100,6 @@ teardown() {
     [ "${status}" -eq 0 ]
 
     grep -q "/org/gnome/desktop/peripherals/mouse/natural-scroll true" "${WORKDIR}/dconf.log"
-    ! grep -q "/org/gnome/desktop/interface/text-scaling-factor" "${WORKDIR}/dconf.log"
+    run ! grep -q "/org/gnome/desktop/interface/text-scaling-factor" "${WORKDIR}/dconf.log"
     [ "$(wc -l < "${WORKDIR}/dconf.log")" -eq 1 ]
 }
