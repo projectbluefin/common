@@ -571,3 +571,75 @@ MOCK
     [[ "$output" == *"<hostname>"* && "$output" == *"<mac>"* && "$output" == *"<ipv6>"* ]]
     [[ "$output" == *"14:54:30"* ]]
 }
+
+@test "confirm: privacy gate scrubs username, hostname, serial, MAC, and IP from failed units" {
+    _setup_issue_mocks
+    _write_mock "systemctl" <<'MOCK'
+#!/bin/bash
+printf '%s\n' \
+    'home-alice-smith-Private.mount loaded failed failed' \
+    'var-home-alice\x2dsmith-vault.mount loaded failed failed' \
+    'myhost-01-backup.service loaded failed failed' \
+    'app-myhost\x2d01.scope loaded failed failed' \
+    'dev-disk-by\x2did-nvme\x2dExampleDisk_1TB_S4SERIAL0001.device loaded failed failed' \
+    'sys-subsystem-net-devices-enx02005e102030.device loaded failed failed' \
+    'sshd@7-198.51.100.42:22-198.51.100.99:54321.service loaded failed failed' \
+    'rpc-statd.service loaded failed failed'
+MOCK
+    _extract_recipe "confirm" "${WORKDIR}/confirm.sh"
+    printf '{"image-name":"utah","image-tag":"stable"}\n' > "${IMAGE_INFO_FILE}"
+    printf 'test-machine-id\n' > "${WORKDIR}/machine-id"
+    printf 'myhost-01\n' > "${WORKDIR}/hostname"
+
+    _run_recipe "confirm.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/machine-id" \
+        HOSTNAME_FILE="${WORKDIR}/hostname" \
+        USER="alice-smith" \
+        ISSUE_NUMBER=890 \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    posted="$(cat "${COMMAND_LOG}")"
+    for secret in alice smith myhost S4SERIAL0001 02005e102030 198.51.100.42 198.51.100.99; do
+        [[ "$output" != *"$secret"* ]]
+        [[ "$posted" != *"$secret"* ]]
+    done
+    [[ "$output" == *"rpc-statd.service"* ]]
+}
+
+@test "verify: privacy gate scrubs home paths without trailing slash, username, hostname, serial, MAC, and IPs" {
+    _setup_issue_mocks
+    _write_mock "journalctl" <<'MOCK'
+#!/bin/bash
+printf '%s\n' \
+    'cannot open /home/bob/.config/x' \
+    'cannot chdir to /home/bob: No such file' \
+    'HOME=/var/home/bob' \
+    'authentication failure; user=alice-smith' \
+    'unit var-home-alice\x2dsmith-vault.mount failed on myhost-01 (app-myhost\x2d01.scope)' \
+    '/dev/disk/by-id/nvme-ExampleDisk_1TB_S4SERIAL0001-part1 wlx02005e102030 198.51.100.42 2001:db8:cafe::42 at 14:54:30'
+MOCK
+    _extract_recipe "verify" "${WORKDIR}/verify.sh"
+    printf '{"image-name":"dakota","image-tag":"testing"}\n' > "${IMAGE_INFO_FILE}"
+    printf 'test-machine-id\n' > "${WORKDIR}/machine-id"
+    printf 'myhost-01\n' > "${WORKDIR}/hostname"
+
+    _run_recipe "verify.sh" \
+        UBLUE_IMAGE_REPO_BIN="${UBLUE_IMAGE_REPO_BIN}" \
+        MACHINE_ID_FILE="${WORKDIR}/machine-id" \
+        HOSTNAME_FILE="${WORKDIR}/hostname" \
+        USER="alice-smith" \
+        ISSUE_NUMBER=891 \
+        MOCK_CHOOSE="❌ Still broken" \
+        MOCK_CONFIRM=0
+    [ "$status" -eq 0 ]
+    posted="$(cat "${COMMAND_LOG}")"
+    for secret in bob alice smith myhost S4SERIAL0001 02005e102030 198.51.100.42 2001:db8:cafe; do
+        [[ "$output" != *"$secret"* ]]
+        [[ "$posted" != *"$secret"* ]]
+    done
+    [[ "$output" == *"/home/<redacted>/.config/x"* ]]
+    [[ "$output" == *"/home/<redacted>: No such file"* ]]
+    [[ "$output" == *"HOME=/var/home/<redacted>"* ]]
+    [[ "$output" == *"14:54:30"* ]]
+}
