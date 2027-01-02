@@ -188,15 +188,21 @@ ChairLift treats unknown config keys as schema errors and disables the whole
 application. `tests/check-chairlift-config` fetches the page, group, and field
 schema from the ChairLift release the cask pins — one constant,
 `CHAIRLIFT_SCHEMA_REF`, builds every upstream URL — and fails closed when
-Bluefin's config drifts. Validating against upstream `main` instead would
-false-green on a key the shipped binary rejects, which is the exact outcome
-the gate exists to prevent. It needs network, so it is **not** part of
-`just check`; `.github/workflows/validate-chairlift-config.yaml` owns it with a
-path filter and a weekly cron. `test_just_check_stays_hermetic` enforces that
-by walking the whole `check` recipe closure — the recipe body and every recipe
-it depends on, not just the header line — so wiring the validator anywhere
-under `check` fails the unit tests. Run the validator whenever the cask,
-config, or upstream schema assumptions change.
+Bluefin's config drifts. It also fetches `projectbluefin/homebrew-tap`'s
+`Casks/chairlift.rb` and fails whenever `CHAIRLIFT_SCHEMA_REF` disagrees with
+the version the cask installs, so the pin cannot silently fall behind after a
+cask release. Validating against upstream `main` instead would false-green on a
+key the shipped binary rejects, which is the exact outcome the gate exists to
+prevent. It needs network, so it is **not** part of `just check`;
+`.github/workflows/validate-chairlift-config.yaml` owns it with path-filtered
+`pull_request` and `main` `push` triggers plus a weekly cron, and
+`.github/workflows/ci-alert.yml` opens an alert issue automatically whenever a
+scheduled run fails on `main` (and closes it when the pin-bump PR runs green on
+`main`). `test_just_check_stays_hermetic` enforces that `just check` stays
+offline by walking the whole `check` recipe closure — the recipe body and every
+recipe it depends on, not just the header line — so wiring the validator
+anywhere under `check` fails the unit tests. Run the validator whenever the
+cask, config, or upstream schema assumptions change.
 
 Bootc staging is authenticated and stage-only. The image ships the fixed
 `/usr/libexec/bootc-update-stage` helper and a PolicyKit action requiring admin
@@ -321,9 +327,11 @@ user-scoped GUI (the Homebrew cask) and `tests/check-chairlift-config` validate
 the managed config against. One is baked into the image at build time; the
 other ships in the desktop application the user launches, and the two are
 maintained separately — Renovate automerges the one-line `CHAIRLIFT_RELEASE`
-bump while the cask pin moves with the cask release — so a GUI/helper version
-skew is normal. The pins are deliberately not tied by a check: forcing them to
-the same value would fight that design.
+bump while `CHAIRLIFT_SCHEMA_REF` moves with the cask release (and
+`tests/check-chairlift-config` fails if it drifts from
+`projectbluefin/homebrew-tap`'s `Casks/chairlift.rb`) — so a GUI/helper version
+skew is normal. The two pins are deliberately not tied to each other: forcing
+them to the same value would fight that design.
 
 When they differ, keep the image's shipped schemas at or above the
 config-validation pin. The schemas the running GUI loads come from

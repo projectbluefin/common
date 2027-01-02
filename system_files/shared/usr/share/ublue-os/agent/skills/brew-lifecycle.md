@@ -126,7 +126,10 @@ content or lifecycle code.
 ChairLift fails closed on schema drift: an unknown page, group, or field key in
 `config.yml` disables the whole application. Keep policy that has no upstream
 key in YAML comments, and verify with `python3 tests/check-chairlift-config`.
-The schema validator pin must follow the release in the `projectbluefin/tap` cask.
+The schema validator pin (`CHAIRLIFT_SCHEMA_REF`) must follow the release in the
+`projectbluefin/tap` cask; `tests/check-chairlift-config` checks it against
+`projectbluefin/homebrew-tap`'s `Casks/chairlift.rb` and fails on drift so the
+weekly workflow and `ci-alert.yml` flag a cask bump automatically.
 
 The cask cannot install root-owned files, so common ships ChairLift's system
 files for every image that consumes it: the common `Containerfile` downloads

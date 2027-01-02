@@ -17,11 +17,14 @@ persistent configuration-error toast. So a typo in this config is not a
 cosmetic defect; it ships an empty app to every user.
 """
 
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
+import urllib.error
 
 import pytest
 import yaml
@@ -348,6 +351,146 @@ def test_schema_validator_pins_the_shipped_chairlift_release():
         f"upstream URLs bypass the pin: {unpinned}; build every URL from "
         "CHAIRLIFT_SCHEMA_REF so the cask bump moves them together"
     )
+
+
+def _load_chairlift_validator():
+    """Load tests/check-chairlift-config as a Python module for offline tests."""
+    loader = SourceFileLoader("check_chairlift_config", str(CHAIRLIFT_VALIDATOR))
+    spec = spec_from_loader(loader.name, loader)
+    assert spec is not None
+    module = module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def _stub_upstream_config_yaml() -> str:
+    """Minimal upstream config.yml covering every known page and group."""
+    return yaml.safe_dump(
+        {
+            page: {group: {"enabled": True} for group in sorted(groups)}
+            for page, groups in sorted(KNOWN_GROUPS.items())
+        }
+    )
+
+
+def _stub_upstream_config_go() -> str:
+    """Minimal upstream config.go exposing every known group and action field."""
+    group_lines = "\n".join(
+        f'\tField{idx} string `yaml:"{field}"`'
+        for idx, field in enumerate(sorted(KNOWN_FIELDS))
+    )
+    action_lines = "\n".join(
+        f'\tField{idx} string `yaml:"{field}"`'
+        for idx, field in enumerate(sorted(KNOWN_ACTION_FIELDS))
+    )
+    return (
+        "package config\n\n"
+        f"type GroupConfig struct {{\n{group_lines}\n}}\n\n"
+        f"type ActionConfig struct {{\n{action_lines}\n}}\n"
+    )
+
+
+def _install_validator_fetch_stub(monkeypatch, validator, cask_body: str) -> list[str]:
+    """Stub validator._fetch with offline responses for cask, config.yml, and config.go."""
+    fetched: list[str] = []
+    config_yaml = _stub_upstream_config_yaml()
+    config_go = _stub_upstream_config_go()
+
+    def fake_fetch(url: str) -> str:
+        fetched.append(url)
+        if url.endswith("/Casks/chairlift.rb"):
+            return cask_body
+        if url == validator.UPSTREAM_CONFIG_URL:
+            return config_yaml
+        if url == validator.UPSTREAM_SCHEMA_URL:
+            return config_go
+        raise AssertionError(f"unexpected URL fetched by validator: {url}")
+
+    monkeypatch.setattr(validator, "_fetch", fake_fetch)
+    return fetched
+
+
+def test_validator_fails_when_cask_version_differs_from_schema_pin(monkeypatch, capsys):
+    """When projectbluefin/homebrew-tap bumps chairlift.rb ahead of
+    CHAIRLIFT_SCHEMA_REF, the validator must fail loudly instead of silently
+    passing against an outdated schema."""
+    validator = _load_chairlift_validator()
+    cask_body = 'cask "chairlift" do\n  version "99.99.99"\nend\n'
+    fetched = _install_validator_fetch_stub(monkeypatch, validator, cask_body)
+
+    rc = validator.main()
+    out = capsys.readouterr().out
+
+    assert rc == 1, (
+        "validator must fail when Casks/chairlift.rb version differs from "
+        f"CHAIRLIFT_SCHEMA_REF ({validator.CHAIRLIFT_SCHEMA_REF}); output:\n{out}"
+    )
+    assert any(url.endswith("/Casks/chairlift.rb") for url in fetched)
+    assert validator.CHAIRLIFT_SCHEMA_REF in out
+    assert "v99.99.99" in out
+    assert "Casks/chairlift.rb" in out
+
+
+def test_validator_passes_when_cask_version_matches_schema_pin(monkeypatch, capsys):
+    """When Casks/chairlift.rb matches CHAIRLIFT_SCHEMA_REF and config.yml
+    uses only known keys, the validator succeeds and has verified the cask."""
+    validator = _load_chairlift_validator()
+    cask_version = validator.CHAIRLIFT_SCHEMA_REF.removeprefix("v")
+    cask_body = f'cask "chairlift" do\n  version "{cask_version}"\nend\n'
+    fetched = _install_validator_fetch_stub(monkeypatch, validator, cask_body)
+
+    rc = validator.main()
+    out = capsys.readouterr().out
+
+    assert rc == 0, f"expected validator to pass when cask matches pin; output:\n{out}"
+    assert validator.CASK_URL in fetched
+
+
+def test_validator_fails_when_cask_fetch_fails(monkeypatch, capsys):
+    """A failure to read Casks/chairlift.rb must fail closed rather than
+    silently skipping the pin drift check."""
+    validator = _load_chairlift_validator()
+
+    def failing_fetch(url: str) -> str:
+        if url == validator.CASK_URL:
+            raise urllib.error.URLError("offline")
+        raise AssertionError(f"should not fetch {url} after cask fetch failed")
+
+    monkeypatch.setattr(validator, "_fetch", failing_fetch)
+
+    rc = validator.main()
+    out = capsys.readouterr().out
+
+    assert rc == 1
+    assert "Casks/chairlift.rb" in out
+
+
+@pytest.mark.parametrize(
+    ("cask_source", "expected"),
+    [
+        ('cask "chairlift" do\n  version "26.12.11"\nend\n', "v26.12.11"),
+        ("cask 'chairlift' do\n  version '26.12.11' # pinned\nend\n", "v26.12.11"),
+        ('cask "chairlift" do\n  version "v26.12.11"\nend\n', "v26.12.11"),
+    ],
+    ids=["double-quoted", "single-quoted-with-comment", "already-v-prefixed"],
+)
+def test_parse_cask_ref_extracts_version(cask_source, expected):
+    validator = _load_chairlift_validator()
+    assert validator.parse_cask_ref(cask_source) == expected
+
+
+@pytest.mark.parametrize(
+    "cask_source",
+    [
+        'cask "chairlift" do\n  name "ChairLift"\nend\n',
+        'cask "chairlift" do\n  version "26.12.11"\n  version "26.12.12"\nend\n',
+    ],
+    ids=["missing-version", "duplicate-version"],
+)
+def test_parse_cask_ref_rejects_ambiguous_cask(cask_source):
+    validator = _load_chairlift_validator()
+    with pytest.raises(ValueError):
+        validator.parse_cask_ref(cask_source)
 
 
 #: Where the Containerfile installs each file from the ChairLift release
@@ -699,6 +842,31 @@ def test_chairlift_drift_workflow_documents_the_pin():
     assert "python3 tests/check-chairlift-config" in workflow
     assert "GITHUB_TOKEN" not in workflow, (
         "the validator fetches public raw content anonymously"
+    )
+
+
+def test_chairlift_drift_workflow_alerts_on_failure_and_recovers_on_main_push():
+    """A cask version drift must alert automatically without human memory,
+    and landing the pin bump on main must let ci-alert close the alert."""
+    drift_wf = yaml.safe_load(CHAIRLIFT_WORKFLOW.read_text(encoding="utf-8"))
+    alert_wf = yaml.safe_load(
+        (ROOT / ".github/workflows/ci-alert.yml").read_text(encoding="utf-8")
+    )
+
+    drift_on = drift_wf[True]
+    assert drift_on.get("schedule"), "drift workflow must keep its scheduled trigger"
+    push_trigger = drift_on.get("push")
+    assert isinstance(push_trigger, dict), (
+        "drift workflow must run on path-filtered pushes to main so ci-alert "
+        "closes the alert issue when a pin-bump PR lands"
+    )
+    assert push_trigger.get("branches") == ["main"]
+    assert "tests/check-chairlift-config" in push_trigger.get("paths", [])
+
+    watched = alert_wf[True]["workflow_run"]["workflows"]
+    assert drift_wf["name"] in watched, (
+        f"ci-alert.yml must watch {drift_wf['name']!r} so scheduled drift "
+        "failures open an alert issue automatically"
     )
 
 

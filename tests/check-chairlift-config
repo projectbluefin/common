@@ -26,13 +26,18 @@ never reach our users, and -- far worse -- false-green on a key the pinned
 binary rejects, which is exactly the disabledConfig() outcome this script
 exists to prevent. Bump CHAIRLIFT_SCHEMA_REF in the same change as the cask.
 
+To keep CHAIRLIFT_SCHEMA_REF from falling behind silently when the cask moves
+on, this script also reads projectbluefin/homebrew-tap's Casks/chairlift.rb
+and fails whenever its version disagrees with CHAIRLIFT_SCHEMA_REF.
+
 Do not update the expectations in this file from memory -- this script
 reads upstream directly, on purpose.
 
 Network access is required, so this is deliberately NOT part of
 `just check`. .github/workflows/validate-chairlift-config.yaml owns it:
-path filter on the config and this validator, plus a weekly cron and
-workflow_dispatch to catch upstream drift between commits.
+path-filtered pull_request and main push triggers on the config and this
+validator, plus a weekly cron and workflow_dispatch to catch upstream and
+cask drift between commits (with ci-alert.yml alerting on main failures).
 """
 
 from pathlib import Path
@@ -54,12 +59,20 @@ UPSTREAM_RAW = (
 )
 UPSTREAM_CONFIG_URL = f"{UPSTREAM_RAW}/config.yml"
 UPSTREAM_SCHEMA_URL = f"{UPSTREAM_RAW}/internal/config/config.go"
+CASK_URL = (
+    "https://raw.githubusercontent.com/projectbluefin/homebrew-tap/main/"
+    "Casks/chairlift.rb"
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUR_CONFIG = ROOT / "system_files/shared/usr/share/chairlift/config.yml"
 
 STRUCT_RE = r"type\s+%s\s+struct\s*\{(.*?)\}"
 YAML_TAG_RE = re.compile(r'yaml:"([^",]+)')
+CASK_VERSION_RE = re.compile(
+    r'^\s*version\s+(["\'])([^"\']+)\1(?:\s*(?:#.*)?)?$',
+    re.MULTILINE,
+)
 
 
 def _fetch(url: str) -> str:
@@ -69,6 +82,23 @@ def _fetch(url: str) -> str:
     # a request that never needed one.
     with urllib.request.urlopen(url, timeout=30) as response:
         return response.read().decode("utf-8")
+
+
+def parse_cask_ref(cask_source: str) -> str:
+    """Return the ChairLift release tag pinned by Casks/chairlift.rb."""
+    versions = [m.group(2).strip() for m in CASK_VERSION_RE.finditer(cask_source)]
+    if len(versions) != 1 or not versions[0]:
+        raise ValueError(
+            "expected exactly one version declaration in "
+            f"projectbluefin/homebrew-tap Casks/chairlift.rb, found {versions!r}"
+        )
+    version = versions[0]
+    return version if version.startswith("v") else f"v{version}"
+
+
+def fetch_cask_ref() -> str:
+    """Return the ChairLift release tag currently pinned by projectbluefin/homebrew-tap."""
+    return parse_cask_ref(_fetch(CASK_URL))
 
 
 def fetch_upstream_schema() -> dict[str, set[str]]:
@@ -105,6 +135,12 @@ def fetch_upstream_fields() -> tuple[set[str], set[str]]:
 def main() -> int:
     if not OUR_CONFIG.exists():
         print(f"✗ missing {OUR_CONFIG.relative_to(ROOT)}")
+        return 1
+
+    try:
+        cask_ref = fetch_cask_ref()
+    except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError) as err:
+        print(f"✗ could not read ChairLift cask version from {CASK_URL}: {err}")
         return 1
 
     try:
@@ -166,12 +202,25 @@ def main() -> int:
 
     print(
         f"ChairLift schema @ {CHAIRLIFT_SCHEMA_REF} "
-        "(pinned by the projectbluefin/tap cask):"
+        f"(projectbluefin/homebrew-tap cask @ {cask_ref}):"
     )
     for page, groups in sorted(upstream.items()):
         print(f"  {page}: {', '.join(sorted(groups))}")
     print(f"  group fields: {', '.join(sorted(group_fields))}")
     print(f"  action fields: {', '.join(sorted(action_fields))}")
+
+    pin_drifted = cask_ref != CHAIRLIFT_SCHEMA_REF
+    if pin_drifted:
+        print()
+        print(
+            f"✗ CHAIRLIFT_SCHEMA_REF ({CHAIRLIFT_SCHEMA_REF}) does not match "
+            f"projectbluefin/homebrew-tap Casks/chairlift.rb ({cask_ref})."
+        )
+        print("  The schema validator must follow the ChairLift release the cask")
+        print("  installs so config.yml is checked against the binary users run.")
+        print(f"  Bump CHAIRLIFT_SCHEMA_REF to {cask_ref} together with the pin")
+        print("  assertions in tests/test_chairlift_config.py, the vendored")
+        print("  desktop/icon assets and citations, and the config.yml comment.")
 
     if failures:
         print()
@@ -183,10 +232,12 @@ def main() -> int:
         print()
         for failure in failures:
             print(f"    - {failure}")
+
+    if pin_drifted or failures:
         return 1
 
     print()
-    print("✓ ChairLift config uses only keys upstream defines.")
+    print("✓ ChairLift config uses only keys upstream defines and pin matches cask.")
     return 0
 
 
