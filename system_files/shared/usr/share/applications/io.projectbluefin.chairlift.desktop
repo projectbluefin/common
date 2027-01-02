@@ -1,7 +1,8 @@
 [Desktop Entry]
 # Vendored from ChairLift v26.12.11 (data/io.projectbluefin.chairlift.desktop),
-# https://github.com/projectbluefin/chairlift — GPL-3.0. The only edit is the
-# absolute Exec= path below.
+# https://github.com/projectbluefin/chairlift — GPL-3.0. Edits: the absolute
+# Exec= path below, and neutral Comment/Keywords (no Bluefin) so images that
+# consume common but are not Bluefin do not show Bluefin branding.
 #
 # Homebrew's chairlift cask installs this entry and its icons under the
 # *installing* user's ~/.local/share. Homebrew uses one shared prefix on
@@ -11,12 +12,12 @@
 # docs/skills/brew-lifecycle/references/service-mechanics.md.
 Name=Control Center
 GenericName=System Management
-Comment=Update, configure, and maintain your Bluefin system
+Comment=Keep this computer up to date and set it up your way
 Exec=/home/linuxbrew/.linuxbrew/bin/chairlift-wrapper
 Icon=io.projectbluefin.chairlift
 Terminal=false
 Type=Application
 Categories=Settings;GTK;
-Keywords=Settings;Control Panel;System Settings;Preferences;Configuration;Control Center;Update;Upgrade;Flatpak;Homebrew;Driver;Developer;Bluefin;ChairLift;
+Keywords=Settings;Control Panel;System Settings;Preferences;Configuration;Control Center;Update;Upgrade;Flatpak;Homebrew;Driver;Developer;ChairLift;
 StartupNotify=true
 NoDisplay=false
