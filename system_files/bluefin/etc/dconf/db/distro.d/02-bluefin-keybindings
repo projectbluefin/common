@@ -34,4 +34,4 @@ name='Launch Goose'
 # Emoji picker shortcuts for it.mijorus.smile were removed: Smile is no longer in
 # system-flatpaks.Brewfile, so the bindings were no-ops on a default install and
 # <Super>period shadowed GNOME's built-in emoji insertion shortcut. Users who install
-# Smile (full-desktop.Brewfile) can add the shortcuts back in Settings > Keyboard.
+# Smile (it.mijorus.smile from Flathub) can add the shortcuts back in Settings > Keyboard.
