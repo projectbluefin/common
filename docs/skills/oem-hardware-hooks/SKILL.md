@@ -86,6 +86,8 @@ version-script-commit <name> <type> <version>
 
 **`version-script-check` is a read-only gate that fires AFTER all preconditions pass** — it records no version. Call `version-script-commit` at the **end** of the hook body, after the work succeeds, to write the stamp. The legacy `version-script` records before the body runs and is kept only for existing downstream callers; do not use it in new hooks. See [`references/hook-patterns.md`](references/hook-patterns.md) for the canonical safe pattern and anti-pattern.
 
+**Exception:** work that depends on state the owner can change later (such as the BIOS version) goes above the check and runs on every boot. See "Work that depends on something the owner can change" in the same reference.
+
 ---
 
 ## Shellcheck requirement

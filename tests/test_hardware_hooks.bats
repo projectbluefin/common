@@ -213,6 +213,38 @@ EOF
     [ ! -f "${WORKDIR}/etc/udev/rules.d/20-suspend-fixes.rules" ]
 }
 
+@test "10-framework: removes suspend workaround when the BIOS is updated after the version was recorded" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen 7040Series)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    echo "03.05" > "${WORKDIR}/sys/devices/virtual/dmi/id/bios_version"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ -f "${WORKDIR}/etc/udev/rules.d/20-suspend-fixes.rules" ]
+    run jq -r '.version.system.framework' "${SETUP_CHECKER_FILE}"
+    [ "${output}" = "4" ]
+
+    # Same recorded state, newer BIOS: the one-time part is skipped, but the
+    # workaround must still be removed.
+    echo "03.09" > "${WORKDIR}/sys/devices/virtual/dmi/id/bios_version"
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Exiting as current version"* ]]
+    [ ! -f "${WORKDIR}/etc/udev/rules.d/20-suspend-fixes.rules" ]
+}
+
+@test "10-framework: keeps suspend workaround on later boots while the BIOS is old" {
+    echo "Framework" > "${WORKDIR}/sys/devices/virtual/dmi/id/chassis_vendor"
+    echo "Laptop 13 (AMD Ryzen 7040Series)" > "${WORKDIR}/sys/devices/virtual/dmi/id/product_name"
+    echo "03.05" > "${WORKDIR}/sys/devices/virtual/dmi/id/bios_version"
+
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    run bash "${FRAMEWORK_HOOK}"
+    [ "${status}" -eq 0 ]
+    [ -f "${WORKDIR}/etc/udev/rules.d/20-suspend-fixes.rules" ]
+}
+
 # ---------------------------------------------------------------------------
 # 11-asus.sh
 # ---------------------------------------------------------------------------

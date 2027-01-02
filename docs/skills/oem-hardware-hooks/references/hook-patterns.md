@@ -53,6 +53,19 @@ fails *before* `version-script-commit` must not record: keep transient
 failures on `exit 0`, and add `set -e` so hard failures abort before the
 commit.
 
+### Work that depends on something the owner can change
+
+The version check skips everything below it once the version is recorded. If a
+workaround depends on state that can change later without a new image, such as
+the BIOS version, put it **above** `version-script-check` so it is compared on
+every boot. It must be safe to repeat: write only when missing, remove only when
+present. Keep one-time cleanups below the check.
+
+`10-framework.sh` does this for the Framework 13 Ryzen 7040 suspend rule. Below
+the check, the rule was never removed after a BIOS update
+(projectbluefin/common#2042). Test such a block by running the hook twice with
+the same recorded state and changing the condition in between.
+
 ---
 
 ## Migrating a hook from bluefin to common
