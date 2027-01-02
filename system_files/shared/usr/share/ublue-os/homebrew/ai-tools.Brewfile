@@ -1,6 +1,7 @@
 tap "anomalyco/tap"
 tap "charmbracelet/tap"
 tap "llmmanorg/tap"
+tap "vincentkoc/tap"
 tap "ublue-os/tap", trusted: true
 tap "ublue-os/experimental-tap", trusted: true
 brew "anomalyco/tap/opencode-v2", trusted: true
@@ -13,6 +14,7 @@ brew "llmmanorg/tap/llmman", trusted: true
 brew "mistral-vibe"
 brew "qwen-code"
 brew "ublue-os/tap/linux-mcp-server"
+brew "vincentkoc/tap/agentrinse", trusted: true
 cask "claude-code"
 cask "codex"
 cask "copilot-cli"

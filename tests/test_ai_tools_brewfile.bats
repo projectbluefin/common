@@ -22,6 +22,11 @@ BREWFILE="${BATS_TEST_DIRNAME}/../system_files/shared/usr/share/ublue-os/homebre
     grep -qFx 'brew "ublue-os/tap/linux-mcp-server"' "${BREWFILE}"
 }
 
+@test "ai-tools bundle installs AgentRinse as a trusted individual formula" {
+    grep -qFx 'tap "vincentkoc/tap"' "${BREWFILE}"
+    grep -qFx 'brew "vincentkoc/tap/agentrinse", trusted: true' "${BREWFILE}"
+}
+
 @test "ai-tools bundle installs Goose as the GUI troubleshooting client" {
     grep -qFx 'cask "ublue-os/tap/goose-linux"' "${BREWFILE}"
 }
