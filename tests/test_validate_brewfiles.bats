@@ -455,3 +455,11 @@ mock_shipped_flatpark_index() {
     [[ "${output}" == *"bluefin/usr/share/ublue-os/homebrew/full-desktop.Brewfile"* ]]
     [[ "${output}" == *": flatpak "* ]]
 }
+
+@test "the lists are checked weekly and a failed run raises an alert" {
+    local workflow="${ROOT}/.github/workflows/validate-brewfiles.yaml"
+    grep -qE '^  schedule:$' "${workflow}"
+    grep -qE '^    - cron: ' "${workflow}"
+    grep -qxF 'name: Validate Brewfiles' "${workflow}"
+    grep -qxF '      - "Validate Brewfiles"' "${ROOT}/.github/workflows/ci-alert.yml"
+}
